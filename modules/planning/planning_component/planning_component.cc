@@ -25,7 +25,6 @@
 #include "modules/planning/planning_base/common/history.h"
 #include "modules/planning/planning_base/common/planning_context.h"
 #include "modules/planning/planning_base/common/util/util.h"
-#include "modules/planning/planning_component/navi_planning.h"
 #include "modules/planning/planning_component/on_lane_planning.h"
 namespace apollo {
 namespace planning {
@@ -44,11 +43,7 @@ using apollo::storytelling::Stories;
 bool PlanningComponent::Init() {
   injector_ = std::make_shared<DependencyInjector>();
 
-  if (FLAGS_use_navigation_mode) {
-    planning_base_ = std::make_unique<NaviPlanning>(injector_);
-  } else {
-    planning_base_ = std::make_unique<OnLanePlanning>(injector_);
-  }
+  planning_base_ = std::make_unique<OnLanePlanning>(injector_);
 
   ACHECK(ComponentBase::GetProtoConfig(&config_))
       << "failed to load planning config file "
@@ -106,15 +101,6 @@ bool PlanningComponent::Init() {
         control_interactive_msg_.CopyFrom(*control_interactive_msg);
       });
 
-  if (FLAGS_use_navigation_mode) {
-    relative_map_reader_ = node_->CreateReader<MapMsg>(
-        config_.topic_config().relative_map_topic(),
-        [this](const std::shared_ptr<MapMsg>& map_message) {
-          ADEBUG << "Received relative map data: run relative map callback.";
-          std::lock_guard<std::mutex> lock(mutex_);
-          relative_map_.CopyFrom(*map_message);
-        });
-  }
   planning_writer_ = node_->CreateWriter<ADCTrajectory>(
       config_.topic_config().planning_trajectory_topic());
 
@@ -299,15 +285,9 @@ bool PlanningComponent::CheckInput() {
     // nothing
   }
 
-  if (FLAGS_use_navigation_mode) {
-    if (!local_view_.relative_map->has_header()) {
-      not_ready->set_reason("relative map not ready");
-    }
-  } else {
-    if (!local_view_.planning_command ||
-        !local_view_.planning_command->has_header()) {
-      not_ready->set_reason("planning_command not ready");
-    }
+  if (!local_view_.planning_command ||
+      !local_view_.planning_command->has_header()) {
+    not_ready->set_reason("planning_command not ready");
   }
 
   if (not_ready->has_reason()) {

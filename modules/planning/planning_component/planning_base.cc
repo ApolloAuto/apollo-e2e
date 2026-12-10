@@ -27,7 +27,6 @@
 #include "modules/planning/planning_base/common/local_view.h"
 #include "modules/planning/planning_base/common/planning_context.h"
 #include "modules/planning/planning_base/common/trajectory/publishable_trajectory.h"
-#include "modules/planning/planning_base/common/util/config_util.h"
 #include "modules/planning/planning_base/gflags/planning_gflags.h"
 #include "modules/planning/planning_interface_base/planner_base/planner.h"
 
@@ -111,12 +110,7 @@ void PlanningBase::FillPlanningPb(const double timestamp,
 }
 
 void PlanningBase::LoadPlanner() {
-  // Use PublicRoadPlanner as default Planner
-  std::string planner_name = "apollo::planning::PublicRoadPlanner";
-  if ("" != config_.planner()) {
-    planner_name = config_.planner();
-    planner_name = ConfigUtil::GetFullPlanningClassName(planner_name);
-  }
+  const std::string planner_name = "apollo::planning::PublicRoadPlanner";
   planner_ =
       cyber::plugin_manager::PluginManager::Instance()->CreateInstance<Planner>(
           planner_name);
