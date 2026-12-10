@@ -1,112 +1,91 @@
-# Apollo 自动驾驶开放平台
+# apollo-e2e
 
-![Apollo_logo.png](docs/02_Quick%20Start/demo_guide/images/Apollo_logo.png)
+> `apollo-e2e` 基于 Apollo 12.0，聚焦端到端自动驾驶（E2E）的研究与验证。
 
-您好，开发者，欢迎来到 Apollo 自动驾驶开放平台。
+![Apollo_logo.png](02_Quick%20Start/demo_guide/images/Apollo_logo.png)
 
-[TOC]
+`apollo-e2e` 把相机端到端模型接入 Apollo 的消息链路：输入多路相机、定位和底盘信号，
+输出 `/apollo/perception/obstacles`、`/apollo/prediction`、`/apollo/planning` 三路
+结果；同时提供 CARLA 联合仿真桥，用于在仿真中验证感知、规划和控制的完整闭环。
 
-## 介绍
+## 主要能力
 
-Apollo (阿波罗)是一个开放的、完整的、安全的平台，将帮助汽车行业及自动驾驶领域的合作伙伴结合车辆和硬件系统，快速搭建一套
-属于自己的自动驾驶系统。
+### 相机端到端规划
 
-开放能力、共享资源、加速创新、持续共赢是 Apollo 开放平台的口号。百度把自己所拥有的强大、成熟、安全的自动驾驶技术和数据开
-放给业界，旨在建立一个以合作为中心的生态体系，发挥百度在人工智能领域的技术优势，为合作伙伴赋能，共同促进自动驾驶产业的发
-展和创新。
+- **e2e 组件 + 可插拔 planner**：组件负责订阅、六路相机时间对齐、定位配对、目标跟踪、
+  地图与路由安全判定、降级停车和消息发布；模型相关的输入打包、时序状态、推理和解码封装在
+  planner 插件内。
+- **四个 planner**：`MinimalPlanner`（教学示例）、`E2EPlanner`（VAD/simp_vad）、
+  `FlowADPlanner`（SparseDrive stage-2，默认）、`AdversaPlanner` /
+  `AdversaCarlaPlanner`（ADVersa-Plan Null）。
+- **ONNX → TensorRT**：统一的推理封装，支持 engine 构建、精度配置和模型配置切换。
+- **配置选模型**：组件配置里的 `model_plugin` 与 `camera_detection.plugin_param` 决定
+  实际加载的 planner 和模型，不需要改 e2e 组件代码。
 
-Apollo 自动驾驶开放平台为开发者提供了丰富的车辆、硬件选择，强大的环境感知、高精定位、路径规划、车辆控制等自动驾驶软件能
-力以及高精地图、仿真、数据流水线等自动驾驶云服务，帮助开发者从 0 到 1 快速搭建一套自动驾驶系统。
+### CARLA 联合仿真
 
-## Apollo 里程碑
+- **两种推进方式**：`STREAM` 按实时节奏推进，`LOCKSTEP` 由 `/clock` 驱动、等待规划和
+  控制结果后步进。
+- **完整数据通路**：六路相机、激光雷达、定位、底盘、TF、障碍物真值、交通灯和可行驶路面。
+- **控制闭环**：CARLA 桥订阅 `/apollo/control`，转换为油门、刹车和转向后写回车辆，
+  形成感知—规划—控制闭环。
+- **多套 DAG**：实时传感器、障碍物、标准 Apollo 锁步、Compass 锁步和实时 Compass 演示
+  分别对应不同的启动入口。
 
-从 2017 年 4 月 Apollo 开放计划宣布到现在，历经5年，Apollo 已经发布了14个版本到了 Apollo 10.0，持续的在多维度创新。 这5年
-分为3个阶段。第一阶段是从最开始的封闭场地循迹自动驾驶到2.0的简单城市路况，Apollo搭建了基础的自动驾驶基础能力；第二阶段是
-从2.5限定区域视觉高速到6.0 EDU的教育专版，Apollo积累了丰富的场景能力。第三阶段，从7.0 开始，Apollo专注提升工程易用性，从
-开发者实际需求出发，帮助更多开发者更好更快的使用Apollo。每一次的升级都将自动驾驶开放平台的能力边界从多维度向外拓展。
+### 可选组件
 
-## 开放平台架构
+- `modules/compass`：无地图规划与 CARLA 联调，可按需构建和启用。
+- `carla_cosim`：CARLA C++ 桥，独立于端到端 planner，也可以给标准 Apollo 提供仿真数据。
 
-为了更好的使用 Apollo，需要您简单了解一下开放平台的架构。以下为 Apollo 最新架构图，其分别由硬件设备平台、软件核心平台、
-软件应用平台和云端服务平台四层组成。
+## 快速开始
 
-- **硬件设备平台** ：帮助开发者解决 Apollo 自动驾驶系统搭建过程中的线控车辆以及传感器等硬件设备问题；对于车辆硬件设备而
-  言，又包括认证线控车辆和开放车辆接口标准两个部分。对于其他硬件设备而言，包括传感器、计算单元等各类参考硬件和硬件标准。
-  详细信息可以参考 [Apollo 硬件开发平台](https://apollo.baidu.com/community/hardware)。
+```bash
+git clone https://github.com/<your-github-account>/apollo-e2e.git
+cd apollo-e2e
 
-- **软件核心平台** ：Apollo 软件核心平台提供了自动驾驶车端软件系统框架与技术栈。其包括底层的操作系统，中间层的实时通信框
-  架，以及上层的自动驾驶应用层，如感知、预测、规划、控制、定位等。
+bash setup.sh
+aem start
+aem enter
+```
 
-- **软件应用平台** ：Apollo 软件应用平台提供了面向不同应用场景的工程以及自动驾驶应用模块的能力扩展。通过应用平台层，开发
-  者可以更方便得基于Apollo各模块能力进行裁剪组合并扩展。
+进入容器后编译，并准备地图和车型配置：
 
-- **云端服务平台** ：Apollo 云端服务平台提供了自动驾驶研发过程中的研发基础设施，提升自动驾驶研发效率。
+```bash
+buildtool build
+buildtool map get carla_town10hd
+aem profile use nuscenes_e2e
+aem bootstrap start --plus
+```
 
-自动驾驶与传统互联网软件研发不同，一是实车测试成本高，二是数据量非常大。而一套能够满足自动驾驶开发流程需求，并提升研发效
-率的研发基础设施就非常之重要。
+浏览器打开 `http://localhost:8888`，选择对应模式即可。CARLA 联合仿真还需要先启动
+CARLA Server，具体步骤见
+[CARLA 联合仿真安装](应用实践/开发调试教程/CARLA联合仿真/Carla安装.md)，然后在
+DreamView+ 中按 [Carla 与 Apollo 联合仿真](应用实践/开发调试教程/CARLA联合仿真/Carla与Apollo联合仿真.md)
+下发路线。
 
-Apollo 云端服务平台通过云端的方式解决了数据利用效率的问题，通过与仿真结合降低了实车测试成本，能够极大的提升基于 Apollo
-的自动驾驶研发效率。从研发流程上讲，Apollo 车端通过数据采集器生成开放的数据集，并通过云端大规模集群训练生成各种模型和车
-辆配置，之后通过仿真验证，最后再部署到 Apollo 车端，无缝连接。这整个过程其实包含了 2 个迭代循环，一个是模型配置迭代，一
-个是代码迭代，都通过数据来驱动。
+## 文档导航
 
-![Apollo_10.0.png](docs/02_Quick%20Start/demo_guide/images/Apollo_10_0.png)
+| 我想… | 文档 |
+| --- | --- |
+| 安装基础环境、编译并启动 | [apollo-e2e 安装方式](安装指南/源码安装方式.md) |
+| 安装并启动 CARLA 联合仿真 | [CARLA 联合仿真安装](应用实践/开发调试教程/CARLA联合仿真/Carla安装.md) |
+| 在 DreamView+ 里跑 Carla 联合仿真 | [Carla 与 Apollo 联合仿真](应用实践/开发调试教程/CARLA联合仿真/Carla与Apollo联合仿真.md) |
+| 了解 e2e 模块的整体设计 | [e2e 核心模块概述](框架设计/核心模块/e2e/README.md) |
+| 看一帧数据怎么流过 e2e 组件 | [架构与数据流](框架设计/核心模块/e2e/01_架构与数据流.md) |
+| 改轨迹、障碍物停车和绕行 | [规划与后处理](框架设计/核心模块/e2e/02_规划与后处理.md) |
+| 接入新模型、排查推理问题 | [推理与接入](框架设计/核心模块/e2e/03_推理与接入.md) |
+| 选择 CARLA DAG、查看启动现象 | [CARLA DAG 说明](../modules/carla_cosim/dag/README.md) |
+| 使用 Compass 做无地图规划 | [Compass CARLA 联调](../modules/compass/CARLA.md) |
+| 学习 Apollo 规划与感知 | [规划模块综述](应用实践/开发调试教程/Apollo规划实践/规划模块综述.md)、[感知模块综述](应用实践/开发调试教程/Apollo感知实践/感知模块综述.md) |
+| 了解 Apollo 框架和工具 | [框架设计](框架设计/系统与环境/概述.md)、[DreamView+](工具使用/Dreamview+/Dreamview+%20概述.md) |
 
-根据 Apollo 开放的能力和提供的服务，开发者可以既省心又省力的快速搭建和部署自己的自动驾驶系统。
+## 版本说明
 
-以前版本的架构图，请参考[各个版本的架构图](https://github.com/ApolloAuto/apollo/blob/master/README.md)。
+- `apollo-e2e` 基于 Apollo 12.0，安装和编译使用 `aem` + `buildtool` 包管理工具链，不再使用
+  `dev_start.sh`、`dev_into.sh` 和 `apollo.sh`。
+- 文档中部分内容仍会提到 Apollo 9.0、10.0，那些是对应功能引入时的版本说明。
+- 地图和数据包不随源码分发，按各文档说明单独获取。
 
-## Apollo 开放平台使用文档
+## 许可与声明
 
-本文档旨在让开发者全面的了解 Apollo 的学习使用。
-
-Apollo 开放平台为开发者提供预先编译好的 Apollo 安装包，节省大量的编译时间，环境的部署准备时间从天级别降低到小时级。开发
-者在下载安装包并安装好 Apollo 之后，便可以在本地电脑上实践 Apollo 。
-
-- 基于 Apollo 可视化交互工具 Dreamview 做本地的PNC仿真实践。
-- 基于云端仿真平台 Dreamland 的在线仿真实践。
-- 基于 Apollo 可视化交互工具 Dreamview 做感知开发调试实践。
-
-在硬件的选型上，开发者可以参考 [Apollo硬件开发平台](https://apollo.baidu.com/community/hardware) 和
-[Apollo开放车辆认证平台](https://apollo.baidu.com/community/certificate) 来搭建自己的自动驾驶系统硬件；为了更加省心，推
-荐您使用底盘和传感器套件一体的 [Apollo D-KIT](https://apollo.baidu.com/community/apollo_d_kit)。开发者搭建自动驾驶车辆的
-过程中，也可以使用 [Apollo Fuel 自动驾驶研发云](https://bce.apollo.auto/user-manual/fuel-service?locale=zh-cn) 来完成诸
-如车辆动力学标定、传感器标定等搭建流程，以提升研发效率。
-
-### 如果您想快速使用上 Apollo
-
-您可以参考本文档一步步完成 Apollo 的安装、快速上手 Apollo 和上机使用。相信这些文档会帮助您更加深入的了解 Apollo 的各个核
-心模块的能力。
-
-文档结构
-
-[发版说明](docs/发版说明/新版说明.md)：每次发版更新内容的简介。
-
-[安装指南](docs/安装指南/安装指南.md)：关于如何安装 Apollo 软件包以及源码的说明文档。
-
-[应用实践](docs/应用实践/开发调试教程/Apollo规划实践/规划模块综述.md)：介绍自动驾驶通信的应用实践案例以及上车实践操作。
-
-[框架设计](docs/框架设计/系统与环境/概述.md)：介绍 Apollo 的框架设计
-
-[工具使用](docs/工具使用/Dreamview+/Dreamview+ 概述.md)：介绍 Apollo 相关工具使用
-
-[源代码文档](files.html)：根据源码和注释生成的文档，方便阅读和查询
-
-### 如果您想了解 Apollo 源代码
-
-如果您想从底层了解 Apollo 甚至为 Apollo 代码库做贡献，那么您可以参考
-[Apollo Github 库](https://github.com/ApolloAuto/apollo) 的源码及相关资料。
-
-Apollo Github 库为开发者提供丰富的技术文档、使用指南和开放的源代码。
-
-## 下一步
-
-现在您已了解 Apollo 开放平台以及 Apollo 文档的相关内容。 接下来，开发者可以参考 [安装说明](docs/安装指南/包管理安装方式.md) 安装 Apollo 了。
-
-最后别忘记加入 [Apollo 开发者社区](https://apollo.baidu.com/)，社区有大量的资料供开发者阅读使用。
-
-## 免责声明
-
-阿波罗开源平台只有模型、算法和流程的源代码，在商业化和产品化部署中将与网络安全防御战略相结合。
-
-有关 Apollo 的免责声明，请参阅 [Apollo Disclaimer](https://developer.apollo.auto/docs/disclaimer.html)
+`apollo-e2e` 遵循 Apache-2.0 许可，见仓库根目录的 `LICENSE`。

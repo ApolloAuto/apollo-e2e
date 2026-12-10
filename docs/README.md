@@ -1,30 +1,27 @@
-# Apollo documents
+# apollo-e2e 文档
 
-## Quick Start Guide
+`apollo-e2e` 基于 Apollo 12.0，聚焦端到端自动驾驶（E2E）的研究与验证。
+文档首页见 [MAINPAGE_cn.md](MAINPAGE_cn.md)。
 
-[README](./02_Quick%20Start/README.md) - A hardware and software guide to setting up Apollo, segregated by versions
+## 安装与仿真
 
-## Technical Tutorial
+- [apollo-e2e 安装方式（包管理）](安装指南/源码安装方式.md)：宿主机环境、`aem`、
+  `buildtool`、地图和 DreamView+。
+- [CARLA 联合仿真安装](应用实践/开发调试教程/CARLA联合仿真/Carla安装.md)：CARLA 镜像、
+  NVIDIA 容器支持和桥接启动。
+- [Carla 与 Apollo 联合仿真](应用实践/开发调试教程/CARLA联合仿真/Carla与Apollo联合仿真.md)：
+  在 DreamView+ 里勾选协同仿真模块、下发路线，让主车在 CARLA 场景中自动行驶。
 
-[README](https://github.com/ApolloAuto/apollo/blob/r6.0.0/docs/technical_tutorial/README.md) - Everything you need to know about Apollo. Written as individual versions with links to every document related to that version.
+## 端到端规划
 
-## Cyber
+- [e2e 核心模块概述](框架设计/核心模块/e2e/README.md)
+- [架构与数据流](框架设计/核心模块/e2e/01_架构与数据流.md)
+- [规划与后处理](框架设计/核心模块/e2e/02_规划与后处理.md)
+- [推理与接入](框架设计/核心模块/e2e/03_推理与接入.md)
 
-[README](./04_CyberRT/README.md) - All you need to know about Apollo Cyber
+## Apollo 基础文档
 
-## Specs
-
-[README](./11_Hardware%20Integration%20and%20Calibration/%E8%BD%A6%E8%BE%86%E9%9B%86%E6%88%90/%E4%BC%A0%E6%84%9F%E5%99%A8%E5%AE%89%E8%A3%85%20sensor%20installation/Lidar/README.md) - A Deep dive into Apollo's Hardware and Software specifications (only recommended for expert level developers that have successfully installed and launched Apollo)
-
-## Howto Guides
-
-[README](https://github.com/ApolloAuto/apollo/blob/r6.0.0/docs/howto/README.md) - Brief technical solutions to common problems that developers face during the installation and use of the Apollo platform
-
-## FAQs
-
-[README](./15_FAQS/README.md) - Commonly asked questions about Apollo's setup and modules
-
-## Technical Documents
-
-[README](technical_documents/README.md) - Some documents helping developers on code reading and algorithm understanding
-
+- [规划模块综述](应用实践/开发调试教程/Apollo规划实践/规划模块综述.md)
+- [感知模块综述](应用实践/开发调试教程/Apollo感知实践/感知模块综述.md)
+- [框架设计](框架设计/系统与环境/概述.md)
+- [DreamView+](工具使用/Dreamview+/Dreamview+%20概述.md)

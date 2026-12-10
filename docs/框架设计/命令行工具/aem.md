@@ -1,5 +1,8 @@
 # Apollo 研发工具 - aem
 
+> 本文保留 Apollo 上游 `aem` 的通用说明，示例中的镜像版本可能落后。
+> `apollo-e2e` 的安装流程以 [apollo-e2e 安装方式](../../安装指南/源码安装方式.md) 为准。
+
 ## 综述
 
 `aem` 是一个命令行工具(全称 `apollo environment manager`)，提供管理 Apollo 容器的能力。
@@ -360,11 +363,11 @@ aem profile use sample
 
 ### build
 
-这个子命令是 buildtool build action 的一个简单包装。详细用法请参考 [buildtool 文档](docs/框架设计/命令行工具/buildtool.md)。
+这个子命令是 buildtool build action 的一个简单包装。详细用法请参考 [buildtool 文档](buildtool.md)。
 
 ### install
 
-这个子命令是 buildtool install action的一个简单包装。详细用法请参考 [buildtool 文档](docs/框架设计/命令行工具/buildtool.md)。
+这个子命令是 buildtool install action的一个简单包装。详细用法请参考 [buildtool 文档](buildtool.md)。
 
 ### 环境变量
 

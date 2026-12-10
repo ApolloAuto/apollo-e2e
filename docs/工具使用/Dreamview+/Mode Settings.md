@@ -8,9 +8,9 @@
 
 ![image.png](https://bce.bdstatic.com/doc/Apollo-Homepage-Document/Apollo_Doc_CN_9_0/image_92fca84.png)
 
-- 默认模式下播包操作，参见 [播放数据包](Apollo_alpha_doc/安装说明/软件包方式/快速上手/步骤三：播放数据包.md)。
+- 默认模式下播包操作，参见 [播放离线数据包](../../应用实践/开发调试教程/Dreamview+/播放离线数据包.md)。
 
-- 感知模式下播包操作，参见 [如何在感知模式下播包](<Apollo_alpha_doc/应用实践/上机实践教程/Apollo 感知实践（2.0）/如何在感知模式下播包.md>)。
+- 感知模式的使用参见 [感知模块综述](../../应用实践/开发调试教程/Apollo感知实践/感知模块综述.md)。
 
 ## Modules/模块
 
