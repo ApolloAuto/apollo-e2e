@@ -30,7 +30,8 @@ namespace transport {
 using common::Hash;
 
 ConditionNotifier::ConditionNotifier() {
-  key_ = static_cast<key_t>(Hash("/apollo/cyber/transport/shm/notifier"));
+  // v2 carries the block publish sequence inside ReadableInfo.
+  key_ = static_cast<key_t>(Hash("/apollo/cyber/transport/shm/notifier_v2"));
   ADEBUG << "condition notifier key: " << key_;
   shm_size_ = sizeof(Indicator);
 
@@ -124,7 +125,11 @@ bool ConditionNotifier::OpenOrCreate() {
       ++retry;
     } else if (EEXIST == errno) {
       ADEBUG << "shm already exist, open only.";
-      return OpenOnly();
+      if (OpenOnly()) {
+        return true;
+      }
+      // Stale segment was removed, or it could not be attached. Retry create.
+      ++retry;
     } else {
       break;
     }
@@ -162,6 +167,15 @@ bool ConditionNotifier::OpenOnly() {
   int shmid = shmget(key_, 0, 0644);
   if (shmid == -1) {
     AERROR << "get shm failed, error: " << strerror(errno);
+    return false;
+  }
+
+  struct shmid_ds info;
+  if (shmctl(shmid, IPC_STAT, &info) == 0 &&
+      static_cast<size_t>(info.shm_segsz) != shm_size_) {
+    AWARN << "condition notifier shm size " << info.shm_segsz
+          << " does not match " << shm_size_ << ", recreating";
+    shmctl(shmid, IPC_RMID, 0);
     return false;
   }
 

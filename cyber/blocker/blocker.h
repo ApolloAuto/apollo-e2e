@@ -17,6 +17,7 @@
 #ifndef CYBER_BLOCKER_BLOCKER_H_
 #define CYBER_BLOCKER_BLOCKER_H_
 
+#include <atomic>
 #include <cstddef>
 #include <functional>
 #include <list>
@@ -25,6 +26,8 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+
+#include "cyber/common/log.h"
 
 namespace apollo {
 namespace cyber {
@@ -92,8 +95,13 @@ class Blocker : public BlockerBase {
   const MessagePtr GetOldestObservedPtr() const;
   const MessagePtr GetLatestPublishedPtr() const;
 
+  // Snapshot the observed queue, then return iterators into that snapshot.
+  // Observe()/ClearObserved() after Begin() do not invalidate the pair.
+  // Begin() and End() are for one thread at a time.
   Iterator ObservedBegin() const;
   Iterator ObservedEnd() const;
+  // Copy of the observed history, newest first. Taken under the blocker lock.
+  void GetObservedAll(std::vector<MessagePtr>* messages) const;
 
   size_t capacity() const override;
   void set_capacity(size_t capacity) override;
@@ -111,6 +119,8 @@ class Blocker : public BlockerBase {
 
   CallbackMap published_callbacks_;
   mutable std::mutex cb_mutex_;
+  mutable MessageQueue observed_snapshot_;
+  std::atomic<bool> zero_capacity_warned_{false};
 
   MessageType dummy_msg_;
 };
@@ -234,12 +244,23 @@ auto Blocker<T>::GetLatestPublishedPtr() const -> const MessagePtr {
 
 template <typename T>
 auto Blocker<T>::ObservedBegin() const -> Iterator {
-  return observed_msg_queue_.begin();
+  std::lock_guard<std::mutex> lock(msg_mutex_);
+  observed_snapshot_ = observed_msg_queue_;
+  return observed_snapshot_.begin();
 }
 
 template <typename T>
 auto Blocker<T>::ObservedEnd() const -> Iterator {
-  return observed_msg_queue_.end();
+  return observed_snapshot_.end();
+}
+
+template <typename T>
+void Blocker<T>::GetObservedAll(std::vector<MessagePtr>* messages) const {
+  if (messages == nullptr) {
+    return;
+  }
+  std::lock_guard<std::mutex> lock(msg_mutex_);
+  messages->assign(observed_msg_queue_.begin(), observed_msg_queue_.end());
 }
 
 template <typename T>
@@ -264,6 +285,13 @@ const std::string& Blocker<T>::channel_name() const {
 template <typename T>
 void Blocker<T>::Enqueue(const MessagePtr& msg) {
   if (attr_.capacity == 0) {
+    bool expected = false;
+    if (zero_capacity_warned_.compare_exchange_strong(expected, true)) {
+      AWARN << "blocker capacity is 0, dropping messages on channel "
+            << attr_.channel_name
+            << ". qos depth 0 (HISTORY_SYSTEM_DEFAULT) keeps the queue empty; "
+               "set an explicit depth";
+    }
     return;
   }
   std::lock_guard<std::mutex> lock(msg_mutex_);
@@ -275,9 +303,18 @@ void Blocker<T>::Enqueue(const MessagePtr& msg) {
 
 template <typename T>
 void Blocker<T>::Notify(const MessagePtr& msg) {
-  std::lock_guard<std::mutex> lock(cb_mutex_);
-  for (const auto& item : published_callbacks_) {
-    item.second(msg);
+  // Copy under the lock, then call outside it. A callback that Subscribe()s
+  // or Unsubscribe()s the same blocker must not deadlock on cb_mutex_.
+  std::vector<Callback> callbacks;
+  {
+    std::lock_guard<std::mutex> lock(cb_mutex_);
+    callbacks.reserve(published_callbacks_.size());
+    for (const auto& item : published_callbacks_) {
+      callbacks.push_back(item.second);
+    }
+  }
+  for (const auto& callback : callbacks) {
+    callback(msg);
   }
 }
 

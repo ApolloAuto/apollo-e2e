@@ -16,6 +16,7 @@
 
 #include "cyber/component/timer_component.h"
 
+#include "cyber/metrics/metrics.h"
 #include "cyber/statistics/statistics.h"
 #include "cyber/timer/timer.h"
 
@@ -30,7 +31,7 @@ bool TimerComponent::Process() {
   if (is_shutdown_.load()) {
     return true;
   }
-  return Proc();
+  return metrics::MeasureCallback(metric_, [this] { return Proc(); });
 }
 
 bool TimerComponent::Initialize(const TimerComponentConfig& config) {
@@ -43,6 +44,7 @@ bool TimerComponent::Initialize(const TimerComponentConfig& config) {
   if (!Init()) {
     return false;
   }
+  RegisterComponentMetric(config.name(), config.name());
   interval_ = config.interval();
 
   auto role_attr = std::make_shared<proto::RoleAttributes>();

@@ -22,6 +22,9 @@
 #include <mutex>
 #include <vector>
 
+#include "cyber/common/global_data.h"
+#include "cyber/proto/transport_conf.pb.h"
+
 namespace apollo {
 namespace cyber {
 namespace data {
@@ -65,19 +68,24 @@ class CacheBuffer {
     fusion_callback_ = callback;
   }
 
-  void Fill(const T& value) {
+  // Returns false when DROP rejects a new sample because the buffer is full.
+  bool Fill(const T& value) {
     if (fusion_callback_) {
       fusion_callback_(value);
-    } else {
-      if (Full()) {
-        buffer_[GetIndex(head_)] = value;
-        ++head_;
-        ++tail_;
-      } else {
-        buffer_[GetIndex(tail_ + 1)] = value;
-        ++tail_;
-      }
+      return true;
     }
+    if (Full() && DropIncomingWhenFull()) {
+      return false;
+    }
+    if (Full()) {
+      buffer_[GetIndex(head_)] = value;
+      ++head_;
+      ++tail_;
+    } else {
+      buffer_[GetIndex(tail_ + 1)] = value;
+      ++tail_;
+    }
+    return true;
   }
 
   std::mutex& Mutex() { return mutex_; }
@@ -85,6 +93,18 @@ class CacheBuffer {
  private:
   CacheBuffer& operator=(const CacheBuffer& other) = delete;
   uint64_t GetIndex(const uint64_t& pos) const { return pos % capacity_; }
+
+  // The transport config is fixed after process start, so read it once.
+  static bool DropIncomingWhenFull() {
+    static const bool drop_incoming = [] {
+      const auto& conf =
+          apollo::cyber::common::GlobalData::Instance()->Config();
+      return conf.has_transport_conf() &&
+             conf.transport_conf().slow_consumer_policy() ==
+                 apollo::cyber::proto::DROP;
+    }();
+    return drop_incoming;
+  }
 
   uint64_t head_ = 0;
   uint64_t tail_ = 0;

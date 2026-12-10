@@ -32,6 +32,7 @@
 #include "cyber/common/global_data.h"
 #include "cyber/croutine/routine_factory.h"
 #include "cyber/data/data_visitor.h"
+#include "cyber/metrics/metrics.h"
 #include "cyber/node/reader_base.h"
 #include "cyber/scheduler/scheduler_factory.h"
 #include "cyber/service_discovery/topology_manager.h"
@@ -178,6 +179,18 @@ class Reader : public ReaderBase {
   virtual std::shared_ptr<MessageT> GetOldestObserved() const;
 
   /**
+   * @brief Copy the whole observed history (newest first, bounded by the
+   * reader's queue depth) into `messages`. Safe to call from a callback: the
+   * copy is taken under the blocker lock. Begin() also snapshots, then End()
+   * walks that snapshot; do not call Begin() on the same reader from two
+   * threads at once.
+   */
+  virtual void GetObservedAll(
+      std::vector<std::shared_ptr<MessageT>>* messages) const {
+    blocker_->GetObservedAll(messages);
+  }
+
+  /**
    * @brief Get the begin iterator of `ObserveQueue`, used to traverse
    *
    * @return Iterator begin iterator
@@ -222,6 +235,7 @@ class Reader : public ReaderBase {
   std::string croutine_name_;
 
   BlockerPtr blocker_ = nullptr;
+  std::shared_ptr<metrics::Endpoint> callback_metric_;
 
   ChangeConnection change_conn_;
   service_discovery::ChannelManagerPtr channel_manager_ = nullptr;
@@ -248,6 +262,9 @@ void Reader<MessageT>::Enqueue(const std::shared_ptr<MessageT>& msg) {
   second_to_lastest_recv_time_sec_ = latest_recv_time_sec_;
   latest_recv_time_sec_ = Time::Now().ToSecond();
   blocker_->Publish(msg);
+  if (callback_metric_) {
+    callback_metric_->RecordEnqueue();
+  }
 }
 
 template <typename MessageT>
@@ -265,6 +282,8 @@ bool Reader<MessageT>::Init() {
     AWARN << "Failed to register reader var!";
   }
   std::function<void(const std::shared_ptr<MessageT>&)> func;
+  callback_metric_ = metrics::Registry::Instance().RegisterConsumer(
+      role_attr_.channel_name(), role_attr_.node_name());
   if (reader_func_ != nullptr) {
     func = [this](const std::shared_ptr<MessageT>& msg) {
       uint64_t process_start_time;
@@ -272,7 +291,9 @@ bool Reader<MessageT>::Init() {
       uint64_t proc_start_time;
 
       this->Enqueue(msg);
-      this->reader_func_(msg);
+      metrics::MeasureCallback(callback_metric_, [this, &msg] {
+        this->reader_func_(msg);
+      });
       // sampling proc latency in microsecond
       proc_done_time = Time::Now().ToMicrosecond();
       proc_start_time =
@@ -322,6 +343,10 @@ void Reader<MessageT>::Shutdown() {
   LeaveTheTopology();
   receiver_ = nullptr;
   channel_manager_ = nullptr;
+  // Keep the consumer's final counters in the exported snapshot.
+  if (callback_metric_) {
+    metrics::Registry::Instance().Retire(callback_metric_);
+  }
 
   if (!croutine_name_.empty()) {
     scheduler::Instance()->RemoveTask(croutine_name_);

@@ -31,7 +31,9 @@ namespace cyber {
 namespace transport {
 
 PosixSegment::PosixSegment(uint64_t channel_id) : Segment(channel_id) {
-  shm_name_ = std::to_string(channel_id);
+  // layout2: Block carries holder pids and a publish sequence. Old segments
+  // stay untouched so a mixed-version process cannot read them at the wrong stride.
+  shm_name_ = std::to_string(channel_id) + ".layout2";
 }
 
 PosixSegment::~PosixSegment() { Destroy(); }

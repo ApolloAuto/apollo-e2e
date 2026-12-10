@@ -93,8 +93,8 @@ class Segment {
  private:
   bool Remap();
   bool Recreate(const uint64_t& msg_size);
-  uint32_t GetNextWritableBlockIndex();
-  uint32_t GetNextArenaWritableBlockIndex();
+  bool GetNextWritableBlockIndex(uint32_t* index);
+  bool GetNextArenaWritableBlockIndex(uint32_t* index);
 };
 
 }  // namespace transport

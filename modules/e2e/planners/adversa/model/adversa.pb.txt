@@ -1,0 +1,10 @@
+info {
+  name: "adversa_null"
+  framework: Onnx
+  proto_file { file: "context.onnx" }
+  weight_file { file: "context.onnx" }
+  inputs { name: "camera" shape: 1 shape: 3 shape: 2 shape: 256 shape: 512 }
+  inputs { name: "status" shape: 1 shape: 8 }
+  outputs { name: "context" shape: 1 shape: 145 shape: 256 }
+  outputs { name: "condition" shape: 1 shape: 256 }
+}

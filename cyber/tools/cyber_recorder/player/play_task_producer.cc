@@ -274,6 +274,18 @@ bool PlayTaskProducer::CreateWriters() {
                               "apollo.cyber.proto.RecordInfo");
 }
 
+void PlayTaskProducer::QueueMessage(RecordMessage* record,
+                                    uint64_t loop_offset_ns) {
+  auto writer = writers_.find(record->channel_name);
+  if (writer == writers_.end()) {
+    return;
+  }
+  auto raw_msg = std::make_shared<message::RawMessage>();
+  raw_msg->message.swap(record->content);
+  task_buffer_->Push(std::make_shared<PlayTask>(
+      raw_msg, writer->second, record->time, record->time + loop_offset_ns));
+}
+
 void PlayTaskProducer::FillPlayTaskBuffer() {
   task_buffer_->Clear();
   // use fixed preload buffer size
@@ -294,15 +306,7 @@ void PlayTaskProducer::FillPlayTaskBuffer() {
       break;
     }
 
-    auto search = writers_.find(itr->channel_name);
-    if (search == writers_.end()) {
-      continue;
-    }
-
-    auto raw_msg = std::make_shared<message::RawMessage>(itr->content);
-    auto task = std::make_shared<PlayTask>(raw_msg, search->second, itr->time,
-                                           itr->time);
-    task_buffer_->Push(task);
+    QueueMessage(&*itr, 0);
   }
 }
 
@@ -345,15 +349,7 @@ void PlayTaskProducer::ThreadFuncUnderPreloadMode() {
           break;
         }
 
-        auto search = writers_.find(itr->channel_name);
-        if (search == writers_.end()) {
-          continue;
-        }
-
-        auto raw_msg = std::make_shared<message::RawMessage>(itr->content);
-        auto task = std::make_shared<PlayTask>(raw_msg, search->second,
-                                               itr->time, itr->time);
-        task_buffer_->Push(task);
+        QueueMessage(&*itr, 0);
       }
     }
     // not support loop
@@ -399,15 +395,7 @@ void PlayTaskProducer::ThreadFunc() {
           break;
         }
 
-        auto search = writers_.find(itr->channel_name);
-        if (search == writers_.end()) {
-          continue;
-        }
-
-        auto raw_msg = std::make_shared<message::RawMessage>(itr->content);
-        auto task = std::make_shared<PlayTask>(
-            raw_msg, search->second, itr->time, itr->time + plus_time_ns);
-        task_buffer_->Push(task);
+        QueueMessage(&*itr, plus_time_ns);
       }
     }
 

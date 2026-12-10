@@ -20,6 +20,7 @@ apollo_cc_library(
         "//cyber/transport:cyber_transport",
         "//cyber/base:cyber_base",
         "//cyber/class_loader:cyber_class_loader",
+        "//cyber/metrics:cyber_metrics",
         "//cyber/node:cyber_node",
         "@com_github_gflags_gflags//:gflags",
     ],

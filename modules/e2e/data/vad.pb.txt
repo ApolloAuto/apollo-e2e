@@ -1,0 +1,164 @@
+info {
+  name: "simp_vad"
+  # onnx is modules/e2e/planners/vad/model/simp_vad.sim.onnx
+  version: ""
+  dataset: "nuScenes"
+  task_type: Detection3D
+  sensor_type: Camera
+  framework: Onnx
+
+  proto_file {
+    file: "simp_vad.sim.onnx"
+  }
+  weight_file {
+    file: "simp_vad.sim.onnx"
+  }
+  inputs {
+    name: "image"
+    shape: 1
+    shape: 6
+    shape: 3
+    shape: 384
+    shape: 640
+  }
+  inputs {
+    name: "prev_bev"
+    shape: 10000
+    shape: 1
+    shape: 256
+  }
+  inputs {
+    name: "use_prev_bev"
+    shape: 1
+  }
+  inputs {
+    name: "can_bus"
+    shape: 18
+  }
+  inputs {
+    name: "lidar2img"
+    shape: 1
+    shape: 6
+    shape: 4
+    shape: 4
+  }
+  outputs {
+    name: "bev_embed"
+    shape: 10000
+    shape: 1
+    shape: 256
+  }
+  outputs {
+    name: "obj_outputs_class"
+    shape: 1
+    shape: 300
+    shape: 10
+  }
+  outputs {
+    name: "obj_outputs_coord"
+    shape: 1
+    shape: 300
+    shape: 10
+  }
+  outputs {
+    name: "obj_outputs_traj_class"
+    shape: 1
+    shape: 300
+    shape: 6
+  }
+  outputs {
+    name: "obj_outputs_traj"
+    shape: 1
+    shape: 300
+    shape: 6
+    shape: 6
+    shape: 2
+  }
+  outputs {
+    name: "map_outputs_class"
+    shape: 1
+    shape: 100
+    shape: 3
+  }
+  outputs {
+    name: "map_outputs_pts_coord"
+    shape: 1
+    shape: 100
+    shape: 20
+    shape: 2
+  }
+  outputs {
+    name: "outputs_ego_trajs"
+    shape: 1
+    shape: 3
+    shape: 6
+    shape: 2
+  }
+  class_names: "car"
+  class_names: "truck"
+  class_names: "construction_vehicle"
+  class_names: "bus"
+  class_names: "trailer"
+  class_names: "barrier"
+  class_names: "motorcycle"
+  class_names: "bicycle"
+  class_names: "pedestrian"
+  class_names: "traffic_cone"
+}
+resize {
+  width: 640
+  height: 360
+}
+normalize {
+  mean: 123.675
+  mean: 116.280
+  mean: 103.530
+  std: 58.395
+  std: 57.120
+  std: 57.375
+}
+crop {
+  x: 0
+  y: 0
+  width: 640
+  height: 360
+}
+score_threshold: 0.3
+map_score_threshold: 0.2
+
+# CARLA nuscenes_occ rig at 704x396. Matrices project LIDAR_TOP into the
+# cropped camera images and follow camera_detection.channel input order.
+camera_projection {
+  image_width: 704
+  image_height: 396
+  # CAM_FRONT
+  lidar_to_image: [547.4704083, 369.3049216, -3.628569756, -270.5497932]
+  lidar_to_image: [-8.885136995, 211.4199626, -549.4064601, -345.3926417]
+  lidar_to_image: [-0.01013655454, 0.9998928151, 0.008558740786, -0.7332408995]
+  lidar_to_image: [0, 0, 0, 1]
+  # CAM_FRONT_RIGHT
+  lidar_to_image: [600.1903523, -273.7897637, -6.679591394, -138.7959479]
+  lidar_to_image: [165.8583484, 115.7072471, -551.7441475, -329.6754589]
+  lidar_to_image: [0.8441145292, 0.5360961226, 0.005766368488, -0.7384322069]
+  lidar_to_image: [0, 0, 0, 1]
+  # CAM_FRONT_LEFT
+  lidar_to_image: [15.41704894, 662.2178441, 4.037612819, -381.3047681]
+  lidar_to_image: [-172.2548786, 116.410628, -549.9602512, -338.1018724]
+  lidar_to_image: [-0.8223649882, 0.5686664867, 0.01720189467, -0.741095743]
+  lidar_to_image: [0, 0, 0, 1]
+  # CAM_BACK
+  lidar_to_image: [-354.0446104, -374.1521308, 6.533347149, -350.2199263]
+  lidar_to_image: [-5.87129761, -212.1958831, -349.1531354, -292.5813484]
+  lidar_to_image: [-0.009157436921, -0.9999150586, 0.006903592046, -0.9287049615]
+  lidar_to_image: [0, 0, 0, 1]
+  # CAM_BACK_LEFT
+  lidar_to_image: [-521.8452295, 407.1557561, 6.173861001, -275.9130246]
+  lidar_to_image: [-205.1755631, -70.39232365, -547.8289813, -247.0420235]
+  lidar_to_image: [-0.9476836113, -0.318482123, 0.0206535065, -0.4320694984]
+  lidar_to_image: [0, 0, 0, 1]
+  # CAM_BACK_RIGHT
+  lidar_to_image: [124.7724272, -647.1297705, 3.113060494, -9.731671917]
+  lidar_to_image: [194.2757713, -79.38664165, -547.5910238, -243.5482563]
+  lidar_to_image: [0.923642266, -0.3830309931, 0.01157015981, -0.399975626]
+  lidar_to_image: [0, 0, 0, 1]
+}

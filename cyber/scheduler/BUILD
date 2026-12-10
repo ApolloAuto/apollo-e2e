@@ -31,6 +31,7 @@ apollo_cc_library(
     ],
     deps = [
         "//cyber/croutine:cyber_croutine",
+        "//cyber/metrics:cyber_metrics",
         "//cyber/data:cyber_data",
         "//cyber/common:cyber_common",
         "//cyber/time:cyber_time", 

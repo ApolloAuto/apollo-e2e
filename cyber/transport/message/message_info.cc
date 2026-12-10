@@ -24,9 +24,8 @@ namespace apollo {
 namespace cyber {
 namespace transport {
 
-const std::size_t MessageInfo::kSize = 2 * ID_SIZE + sizeof(uint64_t) + \
-                                        sizeof(uint64_t) + sizeof(int32_t) + \
-                                        sizeof(uint64_t);
+const std::size_t MessageInfo::kSize =
+    2 * ID_SIZE + sizeof(uint64_t) + sizeof(uint64_t) + sizeof(uint64_t);
 
 MessageInfo::MessageInfo() : sender_id_(false), spare_id_(false) {}
 
@@ -41,7 +40,8 @@ MessageInfo::MessageInfo(const MessageInfo& another)
     : sender_id_(another.sender_id_),
       channel_id_(another.channel_id_),
       seq_num_(another.seq_num_),
-      spare_id_(another.spare_id_) {}
+      spare_id_(another.spare_id_),
+      send_time_(another.send_time_) {}
 
 MessageInfo::~MessageInfo() {}
 
@@ -51,6 +51,7 @@ MessageInfo& MessageInfo::operator=(const MessageInfo& another) {
     channel_id_ = another.channel_id_;
     seq_num_ = another.seq_num_;
     spare_id_ = another.spare_id_;
+    send_time_ = another.send_time_;
   }
   return *this;
 }

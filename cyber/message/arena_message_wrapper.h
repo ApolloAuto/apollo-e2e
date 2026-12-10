@@ -16,6 +16,7 @@
 #ifndef CYBER_MESSAGE_ARENA_MESSAGE_WRAPPER_H_
 #define CYBER_MESSAGE_ARENA_MESSAGE_WRAPPER_H_
 
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <memory>
@@ -49,6 +50,10 @@ union ArenaMessageWrapperDataStruct {
 class ArenaMessageWrapper {
  public:
   static const uint64_t kDefaultVersion = 1L;
+  // Bytes copied through the arena notification block. The class itself is
+  // larger because it holds a pointer, so callers must use this size.
+  static constexpr std::size_t kPayloadSize =
+      sizeof(ArenaMessageWrapperDataStruct);
 
   ArenaMessageWrapper() : arena_manager_(nullptr) {
     data_.struct_.meta_.struct_.version_ = kDefaultVersion;

@@ -88,8 +88,9 @@ bool MulticastNotifier::Listen(int timeout_ms, ReadableInfo* info) {
   fds.events = POLLIN;
   int ready_num = poll(&fds, 1, timeout_ms);
   if (ready_num > 0) {
-    char buf[32] = {0};  // larger than ReadableInfo::kSize
-    ssize_t nbytes = recvfrom(listen_fd_, buf, 32, 0, nullptr, nullptr);
+    char buf[64] = {0};  // larger than ReadableInfo::kSize
+    ssize_t nbytes =
+        recvfrom(listen_fd_, buf, sizeof(buf), 0, nullptr, nullptr);
     if (nbytes == -1) {
       AERROR << "fail to recvfrom, " << strerror(errno);
       return false;

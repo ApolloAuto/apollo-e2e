@@ -27,6 +27,7 @@
 
 #include "cyber/common/log.h"
 #include "cyber/croutine/detail/routine_context.h"
+#include "cyber/metrics/metrics.h"
 
 namespace apollo {
 namespace cyber {
@@ -66,6 +67,8 @@ class CRoutine {
 
   void Run();
   void Stop();
+  void set_scheduling_metric(std::shared_ptr<metrics::Endpoint> metric);
+  void MarkSchedulingReady();
   void Wake();
   void HangUp();
   void Sleep(const Duration &sleep_duration);
@@ -97,6 +100,7 @@ class CRoutine {
  private:
   CRoutine(CRoutine &) = delete;
   CRoutine &operator=(CRoutine &) = delete;
+  void RecordSchedulingResume();
 
   std::string name_;
   std::chrono::steady_clock::time_point wake_time_ =
@@ -111,6 +115,8 @@ class CRoutine {
   std::atomic_flag updated_ = ATOMIC_FLAG_INIT;
 
   bool force_stop_ = false;
+  std::shared_ptr<metrics::Endpoint> scheduling_metric_;
+  std::atomic<uint64_t> scheduling_ready_ns_{0};
 
   int processor_id_ = -1;
   uint32_t priority_ = 0;

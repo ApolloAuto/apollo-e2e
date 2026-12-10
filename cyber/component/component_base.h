@@ -27,6 +27,7 @@
 #include "cyber/proto/component_conf.pb.h"
 
 #include "cyber/class_loader/class_loader.h"
+#include "cyber/metrics/metrics.h"
 #include "cyber/common/environment.h"
 #include "cyber/common/file.h"
 #include "cyber/node/node.h"
@@ -57,6 +58,9 @@ class ComponentBase : public std::enable_shared_from_this<ComponentBase> {
       reader->Shutdown();
     }
     scheduler::Instance()->RemoveTask(node_->Name());
+    if (metric_) {
+      metrics::Registry::Instance().Retire(metric_);
+    }
   }
 
   template <typename T>
@@ -115,10 +119,17 @@ class ComponentBase : public std::enable_shared_from_this<ComponentBase> {
     }
   }
 
+  void RegisterComponentMetric(const std::string& channel,
+                               const std::string& name) {
+    metric_ = metrics::Registry::Instance().RegisterConsumer(
+        channel, name + ":component");
+  }
+
   std::atomic<bool> is_shutdown_ = {false};
   std::shared_ptr<Node> node_ = nullptr;
   std::string config_file_path_ = "";
   std::vector<std::shared_ptr<ReaderBase>> readers_;
+  std::shared_ptr<metrics::Endpoint> metric_;
 };
 
 }  // namespace cyber

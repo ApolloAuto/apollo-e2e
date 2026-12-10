@@ -1,0 +1,143 @@
+# CARLA Town10HD + nuscenes_occ：FlowAD 插件加载 flowad.pb.txt 里的
+# 融合版 stage2 模型。
+model_plugin: "FlowADPlanner"
+
+camera_detection {
+  camera_name: "CAM_BACK"
+  timestamp_offset: 0.0
+  plugin_param {
+    name: "BEVObstacleDetector"
+    config_path: "e2e/data"
+    config_file: "flowad.pb.txt"
+  }
+  enable_undistortion: false
+  gpu_id: 0
+  channel {
+    input_camera_channel_name: "/apollo/sensor/camera/front/image"
+    input_camera_channel_name: "/apollo/sensor/camera/right_front/image"
+    input_camera_channel_name: "/apollo/sensor/camera/left_front/image"
+    input_camera_channel_name: "/apollo/sensor/camera/rear/image"
+    input_camera_channel_name: "/apollo/sensor/camera/left_rear/image"
+    input_camera_channel_name: "/apollo/sensor/camera/right_rear/image"
+  }
+  # Detections are mapped to world using the profile's LIDAR_TOP transform.
+  frame_id: "LIDAR_TOP"
+}
+chassis_topic: "/apollo/canbus/chassis"
+localization_topic: "/apollo/localization/pose"
+routing_response_topic: "/apollo/routing_response"
+planning_command_topic: "/apollo/planning/command"
+planning_pad_topic: "/apollo/planning/pad"
+output_obstacles_channel_name: "/apollo/perception/obstacles"
+output_prediction_channel_name: "/apollo/prediction"
+output_planning_channel_name: "/apollo/planning"
+
+# ========== 可视化（可选）==========
+#     留空则使用 /tmp/e2e_online_vis。
+#   - 每帧保存为 <dir>/<frame_id>.png（组合图：6 路相机 + BEV）。
+#   - 轨迹画法由 offline_vis_ego_traj_cumulative 控制。
+online_save_visualization: false
+online_visualization_output_dir: "e2e_data_vis"
+offline_vis_ego_traj_cumulative: true
+
+# ========== 日志开关与路径（可选）==========
+#   enable_perf_log:  是否输出性能耗时日志（module_perf_log_path）
+#   enable_debug_log: 是否输出调试统计日志（debug_stats_log_path）和 io_dump
+enable_perf_log: true
+enable_debug_log: true
+# 六路相机外层已并行，禁止每次 resize 再开启全核 OpenMP 工作线程。
+# OpenCV 线程设置影响整个进程，e2e 应使用独立 mainboard。
+image_cpu_threads: 1
+
+# ========== 六路相机同步 ==========
+#   关闭等待时：rear 图像一到位就处理，其余五路从历史帧中找最近的一帧。
+#   记录里六路时间戳是对齐的（±13 ms），但六路 JPEG 解码完成时间散开约 50~100 ms，
+#   触发时其余相机通常还落后 40~70 ms（最差相机 p50 89 ms / p99 144 ms）。
+#   camera_history_depth：每路 reader 保留的帧数，e2e 从历史里挑与触发帧最接近的一帧，
+#   避免等待过程中相机越过触发时刻后取到下一帧（深度 1 = 只用最新帧，旧行为）。
+#   enable_camera_sync_wait 默认关闭，实时运行直接使用历史帧中距离触发帧最近的一帧。
+#   打开 enable_camera_sync_wait 后：若挑完仍有相机偏离触发帧超过
+#   camera_sync_tolerance_ms，就轮询等待更近的一帧，最多等
+#   camera_sync_wait_timeout_ms；等待中一旦偏差开始变大就提前结束并采用最好的一轮。
+#   实车记录实测（tolerance 60 / timeout 120）：最差相机偏差 p50 89→46 ms、
+#   p99 144→72 ms，单帧耗时 p50 35→63 ms；更严的 tolerance（15 ms）几乎换不到
+#   更齐的帧（六路解码本身差 ~50 ms），只是把等待拉长。
+#   环境变量可临时覆盖做 A/B：APOLLO_E2E_CAMERA_SYNC=1/0、
+#   APOLLO_E2E_CAMERA_SYNC_TOL_MS、APOLLO_E2E_CAMERA_SYNC_TIMEOUT_MS、
+#   APOLLO_E2E_CAMERA_HISTORY_DEPTH。
+enable_camera_sync_wait: false
+camera_history_depth: 3
+camera_sync_tolerance_ms: 60.0
+camera_sync_wait_timeout_ms: 120.0
+debug_stats_log_path: "e2e_log/e2e_debug_stats.log"
+module_perf_log_path: "e2e_log/e2e_module_perf.log"
+# io_dump_default_path: "e2e_log/e2e_io_dump.jsonl"
+
+# ========== 路由 / 转向专用日志（可选）==========
+#   - 内容含：新路由时起点/终点 lane、s、道路摘要；每帧 frame 行（位置、heading_diff、turn、stop_dest）；
+#     以及 turn_change（相对上次记录之转向变化）。
+enable_routing_debug_log: true
+routing_debug_log_path: "e2e_log/e2e_routing_debug.log"
+
+# ========== 转向阈值 ==========
+#   - 由 routing 航向差判定左右转/直行：
+#     |heading_diff_deg| > turn_heading_diff_thr_deg -> TURN_LEFT / TURN_RIGHT
+#     否则 -> STRAIGHT
+#   - 参考官方左右转划分的策略，左右转是按照与未来轨迹线的横向距离来判断
+#     但考虑到实际场景与官方数据集差别较大，直接使用方向角度差判断。
+turn_heading_diff_thr_deg: 15.0
+# 沿 routing 前视距离（米），用于计算 heading_diff。
+# 数值越大，越偏向”更远处道路走向”。
+turn_heading_lookahead_m: 5.0
+
+# ========== 规划轨迹速度调节（可选）==========
+# 输出轨迹点数与轨迹点时间间隔（s），一起决定总轨迹时长（N * dt 量级），一般不建议更改
+planning_num_output_points: 60
+planning_trajectory_time_step: 0.05
+# 全局速度上限（m/s）。值越小，整体速度越慢
+planning_speed_max_velocity_mps: 2.3
+# 最大加速能力上限。值越小，起步和提速更平缓，不会突然猛冲；爬坡无力，可适当增加值
+planning_speed_max_acceleration_mps2: 0.5
+# 最大减速度下限（通常是负数）。绝对值越大（更负）刹车越快；绝对值越小刹车更柔和
+planning_speed_min_acceleration_mps2: -1.5
+# jerk 舒适性目标：当前空间速度包络尚不硬约束此值；输出 da 为实际差分，需离线检查
+planning_speed_max_jerk_mps3: 2.0
+# 弯道限速约束（横向加速度上限）。值越小，转弯/曲率大时降速越明显，过弯更稳更慢
+planning_speed_max_lateral_acceleration_mps2: 1.2
+
+# ========== 到达 routing 终点停车（可选）==========
+# 开启后，当 e2e 判断快到达终点时，会继续发布“停车轨迹”而不是继续给行驶轨迹
+enable_destination_stop: true
+# 小于该距离（米）认为快到终点，发布零速保持停车轨迹
+destination_stop_hold_distance_m: 0.3
+# 终点前减速剖面使用的最大减速度（m/s^2，正数）
+destination_stop_max_decel_mps2: 1.5
+
+# ========== 驶离高精地图道路边界立即停车（与 routing 无关）==========
+# 判定：定位点投影到附近 HD-map lane，若横向 |l| 超出该处左右路宽（再向内缩 margin）则停车
+# 车身四角来自 modules/common 的 vehicle_param，不在这里写尺寸
+enable_off_map_stop: true
+planning_lane_pull: 0.65
+planning_max_step_m: 4.0
+# 距车道边线的安全内缩（m），越大越早停
+off_map_lane_boundary_margin_m: 0.2
+# 搜索附近 lane 的半径（m）
+off_map_hdmap_search_radius_m: 5.0
+
+# ========== 障碍物停车与绕行 ==========
+# 沿轨迹在障碍物前保留的停车距离（m）。
+planning_obstacle_stop_buffer_m: 3.2
+# FlowAD 的停车和绕行目标使用同一置信度门限。
+planning_obstacle_stop_min_confidence: 0.22
+# 保留短暂漏检期间的最后可信阻塞框。
+# CARLA 非行人目标移除后，需在最后一次确认目标仍可见的停车位姿收到连续同步帧。
+planning_obstacle_stop_clear_after_s: 2.0
+# 存在可通行的相邻车道且候选轨迹通过检查时允许绕行。
+enable_obstacle_bypass: true
+
+# ========== 路由与停车线 ==========
+stop_line_hold_distance_m: 2.0
+# 无有效 routing 时禁止行驶（发布零速轨迹）
+enable_no_routing_hold_stop: true
+# CARLA 新路由或障碍解除后的起步辅助，用于空旷直道上的近零位移轨迹。
+enable_route_departure: true

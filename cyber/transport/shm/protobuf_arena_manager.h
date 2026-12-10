@@ -59,14 +59,11 @@ union ArenaSegmentBlockDescriptor {
 };
 
 struct ArenaSegmentBlock {
-  uint64_t size_;
-  // std::atomic<uint64_t> writing_ref_count_;
-  // std::atomic<uint64_t> reading_ref_count_;
-  // base::PthreadRWLock read_write_mutex_;
+  uint64_t size_ = 0;
+  ShmBlockLock lock_;
   static const int32_t kRWLockFree;
   static const int32_t kWriteExclusive;
   static const int32_t kMaxTryLockTimes;
-  std::atomic<int32_t> lock_num_ = {0};
 };
 
 struct ArenaSegmentBlockInfo {
@@ -85,13 +82,14 @@ class ArenaSegment {
   ~ArenaSegment();
 
   bool Init(uint64_t message_size, uint64_t block_num);
+  bool initialized() const { return initialized_; }
   // bool Create(uint64_t message_size, uint64_t block_num);
   bool Open(uint64_t message_size, uint64_t block_num);
   bool OpenOrCreate(uint64_t message_size, uint64_t block_num);
 
   void* GetShmAddress();
 
-  uint64_t GetNextWritableBlockIndex();
+  bool GetNextWritableBlockIndex(uint64_t* index);
   bool AddBlockWriteLock(uint64_t block_index);
   void RemoveBlockWriteLock(uint64_t block_index);
   bool AddBlockReadLock(uint64_t block_index);
@@ -118,17 +116,22 @@ class ArenaSegment {
   void* arena_buffer_address_ = nullptr;
 
   uint64_t message_capacity_;
+  bool initialized_ = false;
 };
 
 union ExtendedStruct {
   struct {
     uint64_t channel_id_;
     uint64_t address_offset_;
-    uint64_t related_blocks_[4];
+    // 248 bytes of the 256-byte extended region: two ids plus the count.
+    uint64_t related_blocks_[28];
     uint64_t related_blocks_size_ = 0;
   } meta_;
   uint8_t bytes_[256];
 };
+
+static_assert(sizeof(ExtendedStruct) <= 256,
+              "arena extended metadata must fit the wrapper");
 
 union ProtobufArenaManagerMeta {
   struct {
@@ -184,12 +187,16 @@ class ProtobufArenaManager : public message::ArenaManagerBase {
       if (non_arena_buffers_.find(channel_id) == non_arena_buffers_.end()) {
         return nullptr;
       }
-      return non_arena_buffers_[channel_id];
+      return non_arena_buffers_[channel_id].get();
     }
     if (segment->arena_buffer_address_ != nullptr) {
       return segment->arena_buffer_address_;
     }
-    return non_arena_buffers_[channel_id];
+    auto it = non_arena_buffers_.find(channel_id);
+    if (it == non_arena_buffers_.end()) {
+      return nullptr;
+    }
+    return it->second.get();
   }
 
   template <typename T>
@@ -199,7 +206,10 @@ class ProtobufArenaManager : public message::ArenaManagerBase {
             arena_buffer_callbacks_.end()) {
       auto non_arena_buffer_ptr = new apollo::cyber::base::ArenaQueue<T>();
       non_arena_buffer_ptr->Init(size);
-      non_arena_buffers_[channel_id] = non_arena_buffer_ptr;
+      non_arena_buffers_[channel_id] = std::shared_ptr<void>(
+          non_arena_buffer_ptr, [](void* ptr) {
+            delete static_cast<apollo::cyber::base::ArenaQueue<T>*>(ptr);
+          });
       arena_buffer_callbacks_[channel_id] = [this, channel_id, size]() {
         auto segment = this->GetSegment(channel_id);
         if (!segment) {
@@ -268,8 +278,7 @@ class ProtobufArenaManager : public message::ArenaManagerBase {
         google::protobuf::Arena::CreateMessage<M>(
             segment->arenas_[wb.block_index_].get()),
         [segment, wb](M* ptr) {
-          int32_t lock_num = segment->blocks_[wb.block_index_].lock_num_.load();
-          if (lock_num < ArenaSegmentBlock::kRWLockFree) {
+          if (segment->blocks_[wb.block_index_].lock_.write_locked()) {
             segment->ReleaseWrittenBlock(wb);
           }
         });
@@ -287,7 +296,7 @@ class ProtobufArenaManager : public message::ArenaManagerBase {
  private:
   bool init_;
   std::unordered_map<uint64_t, std::shared_ptr<ArenaSegment>> segments_;
-  std::unordered_map<uint64_t, void*> non_arena_buffers_;
+  std::unordered_map<uint64_t, std::shared_ptr<void>> non_arena_buffers_;
   std::unordered_map<uint64_t, std::function<void()>> arena_buffer_callbacks_;
   std::mutex segments_mutex_;
 

@@ -1,3 +1,72 @@
+# Release 12.0
+
+Apollo 12.0 adds camera end-to-end planning to the existing autonomous driving stack and upgrades Apollo Cyber RT. It also completes the development closed loop, so simulation, onboard record playback, and result verification run on the same pipeline and shorten the path from issue reproduction to result confirmation.
+
+## Major New Features and Improvements:
+
+## **Camera End-to-End Planning**
+
+* The end-to-end module takes multi-camera images as its primary input, together with localization and chassis state, and produces perception, prediction, and planning results in one inference pass.
+* The results are published on the existing Apollo message pipeline: `/apollo/perception/obstacles`, `/apollo/prediction`, and `/apollo/planning`. Downstream modules do not need a separate adapter for the model output.
+* Models such as VAD, FlowAD, and ADVersa are integrated as plugins. Switching models only requires a configuration change, without modifying the end-to-end component itself.
+* Each plugin handles input packing, temporal state, inference, and decoding. The component handles camera alignment, localization association, tracking, and message publishing.
+
+## **Apollo Cyber RT**
+
+* End-to-end planning and co-simulation are integrated into Apollo through standard DAGs, with consistent module boundaries and launch entries.
+* Simulation data, playback data, and onboard data share the same Cyber RT channels, so results from different data sources can be switched and compared.
+* Camera, localization, chassis, perception, prediction, planning, and control messages travel on the same pipeline, making data dropouts and timing issues easier to locate.
+
+## **Closed-Loop Development Tools**
+
+* **CARLA closed-loop simulation**: Camera, LiDAR, localization, chassis, and ground truth are connected to Apollo, and control commands are written back to the simulated vehicle to close the loop from perception to control.
+* **Onboard record playback**: Road-test records are replayed in their original time order, reproducing sensor, localization, and vehicle state for perception and control issues.
+* **Closed-loop verification**: Perception and control results from simulation or playback are checked on the same pipeline to confirm that a model or configuration change takes effect.
+
+# Release 11.0 Pro
+
+Apollo 11.0 Pro builds on Apollo 11.0 with upgrades in three directions: ARM platform performance, tool accessibility, and complex-scenario localization.
+
+## Major New Features and Improvements:
+
+## **ARM Platform Upgrade: 50% More Compute Power**
+
+* **Comprehensive environment upgrade**: The ARM edition's base environment is upgraded from JetPack 5.1.4 to **JetPack 6.2.1**, the operating system from Ubuntu 20.04 to **Ubuntu 22.04**, CUDA to **12.6**, and TensorRT to **10.3**.
+* **Software unlocking performance**: Hardware configuration remains unchanged; the base image built on JetPack 6.2 fully unlocks platform performance, delivering **50% more compute power**.
+
+## **Tool Calibration Without Authentication**
+
+* **Removed authentication for calibration tools**: The calibration tool no longer requires application, approval, activation, or vehicle registration. After logging in to the Dreamview+ account, users can directly use the Camera calibration and Lidar calibration features, significantly lowering the usage barrier.
+
+## **Localization Upgrade: Seamless Switching Between Outdoor RTK and Indoor SLAM**
+
+* **slamlocalization upgrade**: For **GNSS-challenged** scenarios, supports **seamless switching between outdoor RTK and indoor SLAM**, meeting the localization needs of campus scenarios, covering **weak GNSS signals, fully indoor, outdoor-to-indoor, and indoor-to-outdoor** conditions.
+
+# Release 11.0
+Apollo 8.0 introduced the concept of package management for user learning scenarios, making it easier and faster for users to deploy and use Apollo. With Apollo 9.0, we enabled users to more easily perform secondary development on top of Apollo through Package Management 2.0, allowing them to easily build their own autonomous driving applications. Apollo 10.0 focused on a comprehensive upgrade for large-scale scenario-based applications. In terms of performance, it optimized the performance and stability of various levels and modules, and provided rich tools to improve optimization efficiency. Apollo 11.0 focuses on the large-scale deployment of functional autonomous vehicles in high-value scenarios, comprehensively upgrading perception, localization, planning, and development toolchains, significantly lowering the hardware and software development threshold, and helping developers efficiently build end-to-end autonomous driving operating systems.
+
+## Major New Features and Improvements:
+
+## **Expanding Application Scenarios and Achieving End-to-End Operational Closure**
+Apollo 11.0 is tailored for high-value scenarios such as **package delivery, street sweeping, security patrol, and campus shuttle services**, unlocking critical capabilities including:
+
+* **Hill Start & Stop**: Meets vehicle start/stop requirements on complex terrains
+* **Automatic Recovery**: Enhances autonomous recovery under abnormal road conditions
+* **Edge-Hugging Driving**: Enables precise navigation along curbs or boundaries
+
+Apollo 11.0 fully supports an end-to-end automated workflow:
+
+**Vehicle Preparation → Route Planning → Autonomous Driving → Task Execution (e.g., cleaning, retail, passenger transport) → Anomaly Handling / Manual Takeover → Return-to-Depot Parking**
+
+## **Enhanced Multi-Sensor Fusion Localization and Perception for Robust All-Terrain Operation**
+* **Industrial-Grade High-Precision Localization**: Fuses **RTK, SLAM, vision, and wheel odometry** to achieve **centimeter-level accuracy** in GNSS-challenged environments such as **dense urban areas, underground parking garages, and fully indoor spaces**.
+* **New Gate Recognition Capability**: Bridges **public roads and enclosed campuses**, enabling seamless autonomous transitions across domain boundaries.
+* **Perception Upgrades**: Significantly improves detection accuracy for static obstacles including **curbs, barriers, and potholes**.
+* **Upgraded BEV + OCC Perception Architecture**: Deeply integrated with the **Baidu Baige AI Computing Platform**, providing a streamlined pipeline from **model development → training → conversion → export**.
+* **Support for Incremental Training**: Developers can rapidly fine-tune pre-trained models using their own data, accelerating model iteration and customization.
+
+Through tight hardware-software co-design and a comprehensive ecosystem of developer tools, **Apollo 11.0 significantly lowers the R&D barrier and deployment cost for functional autonomous vehicles**, accelerating their commercialization and large-scale adoption.
+
 # Release 10.0
 
 In Apollo 8.0, the concept of package management tailored for user learning scenarios was introduced to enable users to deploy and use Apollo more conveniently and efficiently. In Apollo 9.0, the package management tool was updated to Version 2.0, making it easier for users to conduct secondary development and effortlessly build their own autonomous driving applications based on Apollo. In Apollo 10.0, we realize that autonomous driving cannot remain at the stage of local validation. Instead, it requires a comprehensive upgrade, and needs to be applied to scenarios on a large scale. In terms of performance, the performance and stability of various layers and modules are optimied, and extensive tools are provided to improve optimization efficiency. At the cost level, the hardware costs are recuded by enriching the hardware ecosystem which provides users with more options. Besides, the software development costs are lowered by upgrading the operating system, establishing communication with other frameworks, and reusing ecological software capabilities. Regarding safety, functional safety strategies and functional safety framework capabilities are reinforced.

@@ -43,7 +43,8 @@ class DataDispatcher {
 
   void AddBuffer(const ChannelBuffer<T>& channel_buffer);
 
-  bool Dispatch(const uint64_t channel_id, const std::shared_ptr<T>& msg);
+  bool Dispatch(const uint64_t channel_id, const std::shared_ptr<T>& msg,
+                bool* incoming_dropped = nullptr);
 
  private:
   DataNotifier* notifier_ = DataNotifier::Instance();
@@ -71,17 +72,33 @@ void DataDispatcher<T>::AddBuffer(const ChannelBuffer<T>& channel_buffer) {
 
 template <typename T>
 bool DataDispatcher<T>::Dispatch(const uint64_t channel_id,
-                                 const std::shared_ptr<T>& msg) {
+                                 const std::shared_ptr<T>& msg,
+                                 bool* incoming_dropped) {
+  if (incoming_dropped != nullptr) {
+    *incoming_dropped = false;
+  }
   BufferVector* buffers = nullptr;
   if (apollo::cyber::IsShutdown()) {
     return false;
   }
   if (buffers_map_.Get(channel_id, &buffers)) {
+    bool stored = false;
+    bool rejected = false;
     for (auto& buffer_wptr : *buffers) {
       if (auto buffer = buffer_wptr.lock()) {
         std::lock_guard<std::mutex> lock(buffer->Mutex());
-        buffer->Fill(msg);
+        if (buffer->Fill(msg)) {
+          stored = true;
+        } else {
+          rejected = true;
+        }
       }
+    }
+    if (!stored) {
+      if (incoming_dropped != nullptr) {
+        *incoming_dropped = rejected;
+      }
+      return false;
     }
   } else {
     return false;

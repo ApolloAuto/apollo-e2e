@@ -146,7 +146,7 @@ bool Component<M0, NullType, NullType, NullType>::Process(
   if (is_shutdown_.load()) {
     return true;
   }
-  return Proc(msg);
+  return metrics::MeasureCallback(metric_, [this, &msg] { return Proc(msg); });
 }
 
 inline bool Component<NullType, NullType, NullType>::Initialize(
@@ -157,6 +157,7 @@ inline bool Component<NullType, NullType, NullType>::Initialize(
     AERROR << "Component Init() failed." << std::endl;
     return false;
   }
+  RegisterComponentMetric(config.name(), config.name());
   return true;
 }
 
@@ -175,6 +176,7 @@ bool Component<M0, NullType, NullType, NullType>::Initialize(
     AERROR << "Component Init() failed.";
     return false;
   }
+  RegisterComponentMetric(config.readers(0).channel(), config.name());
 
   bool is_reality_mode = GlobalData::Instance()->IsRealityMode();
 
@@ -243,7 +245,8 @@ bool Component<M0, M1, NullType, NullType>::Process(
   if (is_shutdown_.load()) {
     return true;
   }
-  return Proc(msg0, msg1);
+  return metrics::MeasureCallback(
+      metric_, [this, &msg0, &msg1] { return Proc(msg0, msg1); });
 }
 
 template <typename M0, typename M1>
@@ -261,6 +264,7 @@ bool Component<M0, M1, NullType, NullType>::Initialize(
     AERROR << "Component Init() failed.";
     return false;
   }
+  RegisterComponentMetric(config.readers(0).channel(), config.name());
 
   bool is_reality_mode = GlobalData::Instance()->IsRealityMode();
 
@@ -368,7 +372,9 @@ bool Component<M0, M1, M2, NullType>::Process(const std::shared_ptr<M0>& msg0,
   if (is_shutdown_.load()) {
     return true;
   }
-  return Proc(msg0, msg1, msg2);
+  return metrics::MeasureCallback(metric_, [this, &msg0, &msg1, &msg2] {
+    return Proc(msg0, msg1, msg2);
+  });
 }
 
 template <typename M0, typename M1, typename M2>
@@ -386,6 +392,7 @@ bool Component<M0, M1, M2, NullType>::Initialize(
     AERROR << "Component Init() failed.";
     return false;
   }
+  RegisterComponentMetric(config.readers(0).channel(), config.name());
 
   bool is_reality_mode = GlobalData::Instance()->IsRealityMode();
 
@@ -509,7 +516,10 @@ bool Component<M0, M1, M2, M3>::Process(const std::shared_ptr<M0>& msg0,
   if (is_shutdown_.load()) {
     return true;
   }
-  return Proc(msg0, msg1, msg2, msg3);
+  return metrics::MeasureCallback(
+      metric_, [this, &msg0, &msg1, &msg2, &msg3] {
+        return Proc(msg0, msg1, msg2, msg3);
+      });
 }
 
 template <typename M0, typename M1, typename M2, typename M3>
@@ -526,6 +536,7 @@ bool Component<M0, M1, M2, M3>::Initialize(const ComponentConfig& config) {
     AERROR << "Component Init() failed." << std::endl;
     return false;
   }
+  RegisterComponentMetric(config.readers(0).channel(), config.name());
 
   bool is_reality_mode = GlobalData::Instance()->IsRealityMode();
 

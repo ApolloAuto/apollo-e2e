@@ -24,6 +24,7 @@
 #include "cyber/proto/topology_change.pb.h"
 
 #include "cyber/common/log.h"
+#include "cyber/metrics/metrics.h"
 #include "cyber/node/writer_base.h"
 #include "cyber/service_discovery/topology_manager.h"
 #include "cyber/transport/transport.h"
@@ -42,6 +43,7 @@ template <typename MessageT>
 class Writer : public WriterBase {
  public:
   using TransmitterPtr = std::shared_ptr<transport::Transmitter<MessageT>>;
+  using LoanedMessage = transport::LoanedMessage<MessageT>;
   using ChangeConnection =
       typename service_discovery::Manager::ChangeConnection;
 
@@ -84,6 +86,15 @@ class Writer : public WriterBase {
    */
   virtual bool Write(const std::shared_ptr<MessageT>& msg_ptr);
 
+  // Zero-copy publish into one shared-memory block.
+  // Intra and RTPS readers also receive a non-arena loan: Publish parses the
+  // loaned bytes and forwards them. On an arena channel, Loan returns the
+  // arena block itself. The caller writes the message into that memory.
+  // Loan returns false when there is no SHM transmitter, the size is 0, the
+  // size is larger than the arena block, or the block cannot be acquired.
+  virtual bool Loan(std::size_t size, LoanedMessage* loaned_msg);
+  virtual bool Publish(LoanedMessage&& loaned_msg);
+
   /**
    * @brief Is there any Reader that subscribes our Channel?
    * You can publish message when this return true
@@ -112,6 +123,7 @@ class Writer : public WriterBase {
   void OnChannelChange(const proto::ChangeMsg& change_msg);
 
   TransmitterPtr transmitter_;
+  std::shared_ptr<metrics::Endpoint> metric_;
 
   ChangeConnection change_conn_;
   service_discovery::ChannelManagerPtr channel_manager_;
@@ -141,6 +153,8 @@ bool Writer<MessageT>::Init() {
     }
     init_ = true;
   }
+  metric_ = metrics::Registry::Instance().RegisterWriter(
+      role_attr_.channel_name(), role_attr_.node_name());
   this->role_attr_.set_id(transmitter_->id().HashValue());
   channel_manager_ =
       service_discovery::TopologyManager::Instance()->channel_manager();
@@ -158,6 +172,8 @@ void Writer<MessageT>::Shutdown() {
     init_ = false;
   }
   LeaveTheTopology();
+  metrics::Registry::Instance().Retire(metric_);
+  metric_.reset();
   transmitter_ = nullptr;
   channel_manager_ = nullptr;
 }
@@ -172,7 +188,31 @@ bool Writer<MessageT>::Write(const MessageT& msg) {
 template <typename MessageT>
 bool Writer<MessageT>::Write(const std::shared_ptr<MessageT>& msg_ptr) {
   RETURN_VAL_IF(!WriterBase::IsInit(), false);
-  return transmitter_->Transmit(msg_ptr);
+  if (!metric_) {
+    return transmitter_->Transmit(msg_ptr);
+  }
+  const auto start = metrics::Clock::now();
+  const bool result = transmitter_->Transmit(msg_ptr);
+  metric_->RecordPublish(result, metrics::Clock::now() - start);
+  return result;
+}
+
+template <typename MessageT>
+bool Writer<MessageT>::Loan(std::size_t size, LoanedMessage* loaned_msg) {
+  RETURN_VAL_IF(!WriterBase::IsInit(), false);
+  return transmitter_->Loan(size, loaned_msg);
+}
+
+template <typename MessageT>
+bool Writer<MessageT>::Publish(LoanedMessage&& loaned_msg) {
+  RETURN_VAL_IF(!WriterBase::IsInit(), false);
+  if (!metric_) {
+    return transmitter_->Publish(std::move(loaned_msg));
+  }
+  const auto start = metrics::Clock::now();
+  const bool result = transmitter_->Publish(std::move(loaned_msg));
+  metric_->RecordPublish(result, metrics::Clock::now() - start);
+  return result;
 }
 
 template <typename MessageT>

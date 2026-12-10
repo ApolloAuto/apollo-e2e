@@ -22,6 +22,7 @@
 #include "cyber/common/log.h"
 #include "cyber/transport/dispatcher/shm_dispatcher.h"
 #include "cyber/transport/receiver/receiver.h"
+#include "cyber/transport/shm/arena_type_check.h"
 #include "cyber/transport/shm/protobuf_arena_manager.h"
 
 namespace apollo {
@@ -65,8 +66,10 @@ void ShmReceiver<M>::Enable() {
   }
 
   if (cyber::common::GlobalData::Instance()->IsChannelEnableArenaShm(
-          this->attr_.channel_id()) && message::MessageType<M>() != \
-            message::MessageType<message::RawMessage>()) {
+          this->attr_.channel_id()) &&
+      message::MessageType<M>() !=
+          message::MessageType<message::RawMessage>() &&
+      IsArenaTransportSafe<M>()) {
     auto arena_manager = ProtobufArenaManager::Instance();
     if (!arena_manager->Enable() ||
         !arena_manager->EnableSegment(this->attr_.channel_id())) {
@@ -94,8 +97,10 @@ void ShmReceiver<M>::Disable() {
 template <typename M>
 void ShmReceiver<M>::Enable(const RoleAttributes& opposite_attr) {
   if (cyber::common::GlobalData::Instance()->IsChannelEnableArenaShm(
-          this->attr_.channel_id()) && message::MessageType<M>() != \
-            message::MessageType<message::RawMessage>()) {
+          this->attr_.channel_id()) &&
+      message::MessageType<M>() !=
+          message::MessageType<message::RawMessage>() &&
+      IsArenaTransportSafe<M>()) {
     auto arena_manager = ProtobufArenaManager::Instance();
     if (!arena_manager->Enable() ||
         !arena_manager->EnableSegment(this->attr_.channel_id())) {

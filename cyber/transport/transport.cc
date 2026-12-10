@@ -57,7 +57,8 @@ void Transport::CreateParticipant() {
   participant_ = std::make_shared<
       Participant>(participant_name, 11512);
   if (!participant_->Init()) {
-    AERROR << "Transport inner participant init failed!";
+    AERROR << "RTPS participant init failed. INTRA and shared memory stay "
+              "available for same-host readers.";
   }
 }
 

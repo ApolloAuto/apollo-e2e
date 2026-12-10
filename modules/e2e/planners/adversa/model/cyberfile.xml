@@ -1,0 +1,19 @@
+<package format="2">
+  <name>e2e-model-adversa</name>
+  <version>local</version>
+  <description>
+    The ADVersa-Plan Null ONNX graphs (context + seeded denoise) used by the
+    e2e AdversaPlanner.
+  </description>
+
+  <maintainer email="apollo-support@baidu.com">Apollo</maintainer>
+  <license>Apache License 2.0</license>
+  <url type="website">https://www.apollo.auto/</url>
+  <url type="repository">https://github.com/ApolloAuto/apollo</url>
+  <url type="bugtracker">https://github.com/ApolloAuto/apollo/issues</url>
+
+  <type>module</type>
+  <src_path url="https://github.com/ApolloAuto/apollo">//modules/e2e/planners/adversa/model</src_path>
+  <depend>bazel-extend-tools</depend>
+
+</package>

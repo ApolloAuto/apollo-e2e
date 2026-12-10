@@ -126,6 +126,58 @@ TEST(BlockerTest, subscribe) {
   EXPECT_FALSE(res);
 }
 
+TEST(BlockerTest, zero_capacity_drops_and_stays_empty) {
+  BlockerAttr attr(0, "zero-depth");
+  Blocker<UnitTest> blocker(attr);
+  UnitTest msg;
+  msg.set_class_name("BlockerTest");
+  msg.set_case_name("dropped");
+  blocker.Publish(msg);
+  blocker.Publish(msg);
+  EXPECT_TRUE(blocker.IsPublishedEmpty());
+  blocker.Observe();
+  EXPECT_TRUE(blocker.IsObservedEmpty());
+}
+
+TEST(BlockerTest, subscribe_from_callback_does_not_deadlock) {
+  BlockerAttr attr(10, "reenter");
+  Blocker<UnitTest> blocker(attr);
+  int calls = 0;
+  ASSERT_TRUE(blocker.Subscribe(
+      "outer", [&](const std::shared_ptr<UnitTest>&) {
+        ++calls;
+        blocker.Subscribe("inner", [&](const std::shared_ptr<UnitTest>&) {
+          ++calls;
+        });
+        blocker.Unsubscribe("outer");
+      }));
+
+  UnitTest msg;
+  msg.set_case_name("one");
+  blocker.Publish(msg);
+  EXPECT_EQ(calls, 1);
+  blocker.Publish(msg);
+  EXPECT_EQ(calls, 2);
+}
+
+TEST(BlockerTest, begin_snapshot_survives_clear) {
+  BlockerAttr attr(10, "snapshot");
+  Blocker<UnitTest> blocker(attr);
+  UnitTest msg;
+  msg.set_class_name("BlockerTest");
+  msg.set_case_name("kept");
+  blocker.Publish(msg);
+  blocker.Observe();
+
+  auto it = blocker.ObservedBegin();
+  auto end = blocker.ObservedEnd();
+  ASSERT_NE(it, end);
+  blocker.ClearObserved();
+  EXPECT_EQ((*it)->case_name(), "kept");
+  ++it;
+  EXPECT_EQ(it, end);
+}
+
 }  // namespace blocker
 }  // namespace cyber
 }  // namespace apollo

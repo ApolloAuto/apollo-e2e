@@ -23,6 +23,7 @@ apollo_cc_library(
         "//cyber/base:cyber_base",
         "//cyber/common:cyber_common",
         "//cyber/event:cyber_event",
+        "//cyber/metrics:cyber_metrics",
         "//cyber/time:cyber_time",
     ],
 )

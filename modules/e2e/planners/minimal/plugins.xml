@@ -1,0 +1,3 @@
+<library path="modules/e2e/planners/minimal/libminimal_model.so">
+    <class type="apollo::perception::camera::MinimalPlanner" base_class="apollo::perception::camera::BaseE2EModel"></class>
+</library>

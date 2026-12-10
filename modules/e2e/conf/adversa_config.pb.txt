@@ -1,0 +1,31 @@
+model_plugin: "AdversaPlanner"
+# Keep the decoded model samples; only adapt them to Apollo ADCTrajectory.
+enable_postprocessing: false
+# Use the same four-second horizon when shared processing is selected.
+planning_num_output_points: 81
+planning_trajectory_time_step: 0.05
+# Keep the shared speed plan close to ADVersa's four-second model horizon.
+planning_speed_max_velocity_mps: 2.3
+planning_speed_max_acceleration_mps2: 0.5
+planning_speed_min_acceleration_mps2: -1.5
+planning_speed_max_jerk_mps3: 2.0
+planning_speed_max_lateral_acceleration_mps2: 1.2
+camera_detection {
+  camera_name: "CAM_FRONT"
+  plugin_param {
+    config_path: "e2e/planners/adversa/model"
+    config_file: "adversa.pb.txt"
+  }
+  gpu_id: 0
+  enable_undistortion: false
+  frame_id: "LIDAR_TOP"
+  channel { input_camera_channel_name: "/apollo/sensor/camera/front/image" }
+}
+chassis_topic: "/apollo/canbus/chassis"
+localization_topic: "/apollo/localization/pose"
+routing_response_topic: "/apollo/routing_response"
+planning_command_topic: "/apollo/planning/command"
+planning_pad_topic: "/apollo/planning/pad"
+output_planning_channel_name: "/apollo/e2e/adversa/planning"
+output_obstacles_channel_name: "/apollo/e2e/adversa/obstacles"
+output_prediction_channel_name: "/apollo/e2e/adversa/prediction"

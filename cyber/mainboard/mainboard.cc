@@ -88,6 +88,7 @@ int main(int argc, char** argv) {
   if (!controller.Init()) {
     controller.Clear();
     AERROR << "module start error.";
+    apollo::cyber::Clear();
     return -1;
   }
 
@@ -109,6 +110,9 @@ int main(int argc, char** argv) {
 
   controller.Clear();
   AINFO << "exit mainboard.";
+  // Stop DDS discovery and its asynchronous writers before static destructors
+  // start tearing down the DDS send thread pool.
+  apollo::cyber::Clear();
 
   return 0;
 }

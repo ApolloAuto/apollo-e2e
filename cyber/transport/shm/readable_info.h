@@ -55,13 +55,26 @@ class ReadableInfo {
   uint64_t channel_id() const { return channel_id_; }
   void set_channel_id(uint64_t channel_id) { channel_id_ = channel_id; }
 
-  static const size_t kSize;
+  // Publish sequence stored in the block. Readers drop the notice when the
+  // block has since been reused (the notice carries only an index otherwise).
+  uint64_t block_seq() const { return block_seq_; }
+  void set_block_seq(uint64_t block_seq) { block_seq_ = block_seq; }
+
+  uint64_t arena_block_seq() const { return arena_block_seq_; }
+  void set_arena_block_seq(uint64_t arena_block_seq) {
+    arena_block_seq_ = arena_block_seq;
+  }
+
+  static constexpr std::size_t kSize =
+      sizeof(uint64_t) * 2 + sizeof(int32_t) * 2 + sizeof(uint64_t) * 2;
 
  private:
   uint64_t host_id_;
   int32_t block_index_;
   int32_t arena_block_index_;
   uint64_t channel_id_;
+  uint64_t block_seq_ = 0;
+  uint64_t arena_block_seq_ = 0;
 };
 
 }  // namespace transport

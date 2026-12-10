@@ -164,6 +164,26 @@ TEST(MessageTraitsTest, serialize_to_array) {
   }
 }
 
+TEST(MessageTraitsTest, sized_protobuf_matches_wire_and_respects_reservation) {
+  proto::Chatter message;
+  char empty = 'x';
+  ASSERT_EQ(ByteSize(message), 0);
+  EXPECT_TRUE(SerializeToSizedArray(message, &empty, 0));
+  EXPECT_EQ(empty, 'x');
+
+  message.set_seq(731);
+  message.set_content(std::string(1024, '\0'));
+  const auto expected = message.SerializeAsString();
+  const int size = ByteSize(message);
+  std::string buffer(size + 1, 'x');
+  ASSERT_TRUE(SerializeToSizedArray(message, &buffer[0], size));
+  EXPECT_EQ(expected, buffer.substr(0, size));
+  EXPECT_EQ('x', buffer[size]);
+  buffer.assign(size + 1, 'x');
+  EXPECT_FALSE(SerializeToSizedArray(message, &buffer[0], size - 1));
+  EXPECT_EQ('x', buffer[size - 1]);
+}
+
 TEST(MessageTraitsTest, serialize_to_string) {
   std::string str("");
 

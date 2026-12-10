@@ -86,6 +86,7 @@ class PlayTaskProducer {
   bool CreateWriters();
   bool CreatePlayTaskWriter(const std::string& channel_name,
                             const std::string& msg_type);
+  void QueueMessage(RecordMessage* record, uint64_t loop_offset_ns);
   void ThreadFunc();
   void ThreadFuncUnderPreloadMode();
 

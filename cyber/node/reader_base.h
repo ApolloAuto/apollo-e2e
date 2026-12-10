@@ -18,6 +18,8 @@
 #define CYBER_NODE_READER_BASE_H_
 
 #include <atomic>
+#include <chrono>
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -26,6 +28,8 @@
 #include "cyber/common/macros.h"
 #include "cyber/common/util.h"
 #include "cyber/event/perf_event_cache.h"
+#include "cyber/metrics/metrics.h"
+#include "cyber/time/time.h"
 #include "cyber/transport/transport.h"
 
 namespace apollo {
@@ -204,18 +208,36 @@ auto ReceiverManager<MessageT>::GetReceiver(
   // so reader for datacache we use map to keep one instance for per channel
   const std::string& channel_name = role_attr.channel_name();
   if (receiver_map_.count(channel_name) == 0) {
+    auto metric = metrics::Registry::Instance().RegisterReceiver(channel_name);
     receiver_map_[channel_name] =
         transport::Transport::Instance()->CreateReceiver<MessageT>(
-            role_attr, [](const std::shared_ptr<MessageT>& msg,
+            role_attr, [metric](const std::shared_ptr<MessageT>& msg,
                           const transport::MessageInfo& msg_info,
                           const proto::RoleAttributes& reader_attr) {
               (void)msg_info;
               (void)reader_attr;
+              bool dropped = false;
               PerfEventCache::Instance()->AddTransportEvent(
                   TransPerf::DISPATCH, reader_attr.channel_id(),
                   msg_info.seq_num());
+              if (metric) {
+                // send_time is cyber-clock nanoseconds set by the writer.
+                const int64_t transport_ns =
+                    static_cast<int64_t>(Time::Now().ToNanosecond()) -
+                    static_cast<int64_t>(msg_info.send_time());
+                if (msg_info.send_time() != 0 && transport_ns >= 0) {
+                  metric->ObserveTransportLatency(
+                      std::chrono::nanoseconds(transport_ns));
+                }
+              }
               data::DataDispatcher<MessageT>::Instance()->Dispatch(
-                  reader_attr.channel_id(), msg);
+                  reader_attr.channel_id(), msg, &dropped);
+              if (metric) {
+                metric->RecordReceive();
+                if (dropped) {
+                  metric->RecordDrop(metrics::DropReason::OverflowSkipToLatest);
+                }
+              }
               PerfEventCache::Instance()->AddTransportEvent(
                   TransPerf::NOTIFY, reader_attr.channel_id(),
                   msg_info.seq_num());

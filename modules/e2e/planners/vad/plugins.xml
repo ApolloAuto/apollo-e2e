@@ -1,0 +1,5 @@
+<library path="modules/e2e/planners/vad/libvad_model.so">
+    <class type="apollo::perception::camera::VadInput" base_class="apollo::perception::camera::BaseE2EInput"></class>
+    <class type="apollo::perception::camera::E2EPlanner" base_class="apollo::perception::camera::BaseE2EModel"></class>
+    <class type="apollo::perception::camera::VadTrajectoryOutput" base_class="apollo::perception::camera::BaseE2EOutput"></class>
+</library>
