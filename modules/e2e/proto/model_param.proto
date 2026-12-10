@@ -1,0 +1,26 @@
+syntax = "proto2";
+
+package apollo.perception.camera.e2e;
+
+import "modules/perception/common/proto/model_info.proto";
+import "modules/perception/common/proto/model_process.proto";
+
+message CameraProjection {
+  optional uint32 image_width = 1;
+  optional uint32 image_height = 2;
+  // Row-major 4x4 matrices in camera channel order, mapping the model's
+  // LIDAR_TOP RFU frame into the source image before model resizing.
+  repeated float lidar_to_image = 3;
+}
+
+message ModelParam {
+  optional common.ModelInfo info = 1;
+  optional common.Resize resize = 2;
+  optional common.Normalize normalize = 3;
+  optional common.Crop crop = 4;
+  optional float score_threshold = 5;
+  // Dedicated threshold for map vectors (sigmoid over map class logits).
+  // Keep independent from object score_threshold.
+  optional float map_score_threshold = 6;
+  optional CameraProjection camera_projection = 7;
+}

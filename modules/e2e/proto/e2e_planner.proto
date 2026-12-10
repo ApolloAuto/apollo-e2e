@@ -1,0 +1,202 @@
+syntax = "proto2";
+
+package apollo.perception.camera.e2e;
+
+import "modules/perception/common/proto/plugin_param.proto";
+
+message E2EConfig {
+  optional CameraDetectionBEV camera_detection = 1;
+  // Routing output topic consumed by e2e for turn-type selection.
+  // When using modules/routing directly, default is /apollo/raw_routing_response.
+  optional string routing_response_topic = 2
+      [default = "/apollo/raw_routing_response"];
+  optional string localization_topic = 3;
+  optional string chassis_topic = 4;
+  optional string output_obstacles_channel_name = 5;
+  optional string output_prediction_channel_name = 6;
+  optional string output_planning_channel_name = 7;
+
+  // Reserved field IDs from removed offline image replay mode.
+  reserved 8, 9, 10, 11, 12, 13;
+  // Ego trajectory visualization: delta+cumsum like training. Used by online vis.
+  optional bool offline_vis_ego_traj_cumulative = 14 [default = true];
+
+  // Subscription mode: save training-style visualization each frame (same as offline_save).
+  optional bool online_save_visualization = 15 [default = false];
+  // Root directory; each frame written to <dir>/<frame_id>/. Empty -> /tmp/e2e_online_vis
+  optional string online_visualization_output_dir = 16;
+
+  // Debug stats text log path (from e2e_inference.cc).
+  optional string debug_stats_log_path = 17
+      [default = "e2e_log/e2e_debug_stats.log"];
+  // Unified performance log path (infer/module stage timings).
+  optional string module_perf_log_path = 18
+      [default = "e2e_log/e2e_module_perf.log"];
+  // Default jsonl path for APOLLO_E2E_IO_DUMP when *_PATH env is unset.
+  optional string io_dump_default_path = 19
+      [default = "e2e_log/e2e_io_dump.jsonl"];
+  // Reserved: camera_intrinsics_dir (removed; deployment uses hard-coded
+  // plumb_bob K/D + custom remap).
+  reserved 20;
+
+  // Master switch for performance timing log (module_perf_log_path).
+  optional bool enable_perf_log = 21 [default = true];
+  // Master switch for debug stats log (debug_stats_log_path) and io dump.
+  // NOTE: debug logging causes significant overhead (~5-15ms per frame) due to
+  // CPU<->GPU sync, stats computation, and file I/O. Disable for production.
+  optional bool enable_debug_log = 22 [default = false];
+
+  // Routing / turn-type debug: start/end waypoints, road summary, turn changes.
+  optional bool enable_routing_debug_log = 23 [default = false];
+  optional string routing_debug_log_path = 24
+      [default = "e2e_log/e2e_routing_debug.log"];
+
+  // Turn-type classification threshold from routing heading diff.
+  // If |heading_diff| > threshold -> LEFT/RIGHT, else STRAIGHT.
+  // Default 45deg matches previous hard-coded M_PI_4.
+  optional double turn_heading_diff_thr_deg = 25 [default = 45.0];
+
+  // Lookahead distance on routing to compute heading diff (meters).
+  // Larger value makes decision focus on farther future road direction.
+  optional double turn_heading_lookahead_m = 26 [default = 3.0];
+
+  // ===== Planning trajectory speed tuning =====
+  // Number of output trajectory points published to /apollo/planning.
+  optional int32 planning_num_output_points = 27 [default = 60];
+  // Relative-time step between adjacent trajectory points (seconds).
+  optional double planning_trajectory_time_step = 28 [default = 0.05];
+  // Speed planner maximum velocity limit (m/s). Lower this to slow vehicle down.
+  optional double planning_speed_max_velocity_mps = 29 [default = 30.0];
+  // Speed planner acceleration upper bound (m/s^2).
+  optional double planning_speed_max_acceleration_mps2 = 30 [default = 2.5];
+  // Speed planner deceleration lower bound (m/s^2, usually negative).
+  optional double planning_speed_min_acceleration_mps2 = 31 [default = -4.0];
+  // Speed planner jerk limit magnitude (m/s^3).
+  optional double planning_speed_max_jerk_mps3 = 32 [default = 4.0];
+  // Speed planner lateral acceleration limit (m/s^2), for curve speed limit.
+  optional double planning_speed_max_lateral_acceleration_mps2 = 33 [default = 2.0];
+
+  // ===== Destination stop behavior =====
+  // If true, when routing destination is reached, e2e publishes a stop trajectory.
+  optional bool enable_destination_stop = 34 [default = true];
+  // Distance threshold (m) to consider "arrived" and force hold-stop trajectory.
+  optional double destination_stop_hold_distance_m = 35 [default = 0.5];
+  // Maximum deceleration used for destination speed cap profile (m/s^2, positive).
+  optional double destination_stop_max_decel_mps2 = 36 [default = 1.5];
+
+  // ===== Off HD-map road-boundary safety stop =====
+  // If true, force hold-stop when ego leaves HD-map lane drivable surface.
+  optional bool enable_off_map_stop = 37 [default = true];
+  // Inset from lane boundary (m): stop when |l| exceeds (width/2 - margin).
+  optional double off_map_lane_boundary_margin_m = 38 [default = 0.2];
+  // Radius to search HD-map lanes around ego pose (meters).
+  optional double off_map_hdmap_search_radius_m = 39 [default = 5.0];
+  // Vehicle box around the pose origin, used for corner off-map checks.
+  optional double vehicle_front_edge_to_center_m = 43 [default = 2.151];
+  optional double vehicle_back_edge_to_center_m = 44 [default = 0.534];
+  optional double vehicle_left_edge_to_center_m = 45 [default = 0.6];
+  optional double vehicle_right_edge_to_center_m = 46 [default = 0.6];
+  // Pull model lateral offset toward the lane center, 0 disables, 1 snaps.
+  optional double planning_lane_pull = 47 [default = 0.65];
+  // Max curvature of the published path (1/m). Default matches a 2.5 m turn radius.
+  optional double planning_max_kappa = 48 [default = 0.4];
+  optional double planning_max_step_m = 49 [default = 4.0];
+  // Stop if a detected object sits in this half-width in front of the ego.
+  optional double planning_obstacle_corridor_half_width_m = 50 [default = 1.2];
+  optional double planning_obstacle_stop_buffer_m = 51 [default = 2.0];
+  // Only boxes at or above this score truncate the plan. Detections below it
+  // are still published, so recall can be raised (model score_threshold)
+  // without letting weak boxes create phantom stops.
+  optional double planning_obstacle_stop_min_confidence = 53
+      [default = 0.5];
+  // Hold-stop when the vehicle front is within this distance of a stop-sign line.
+  optional double stop_line_hold_distance_m = 52 [default = 2.0];
+  // If true, hold-stop when no valid routing command is loaded (ego should not drive).
+  optional bool enable_no_routing_hold_stop = 40 [default = true];
+
+  // Select a complete planner lifecycle (packing/state/inference/decode).
+  // Legacy pipeline.model.type is also accepted; explicit selectors must agree.
+  optional string model_plugin = 41 [default = "E2EPlanner"];
+
+  // Legacy configuration shape. input/output accept known aliases only and
+  // are not executed as stages; the runtime calls the selected planner Step().
+  optional E2EPipeline pipeline = 42;
+
+  // Per-operation OpenCV threads. Six cameras already run in parallel;
+  // OpenMP's default (all CPU cores) creates nested, spinning worker pools.
+  // OpenCV applies this setting process-wide; run e2e in its own mainboard.
+  optional int32 image_cpu_threads = 54 [default = 1];
+
+  // ===== Multi-camera frame alignment =====
+  // Every frame is triggered by the rear camera image. The six cameras are
+  // timestamp-aligned in the record, but the JPEG decoder completes them
+  // staggered (~100 ms spread on the vehicle record), so at trigger time the
+  // other five either lag the trigger frame or are already one frame ahead.
+  // camera_history_depth keeps that many frames per camera reader, and each
+  // frame picks the image closest to the trigger time instead of the latest
+  // one. 1 = old behaviour (latest only, no selection).
+  optional int32 camera_history_depth = 58 [default = 3];
+  // If, after selection, a camera is still more than camera_sync_tolerance_ms
+  // away from the trigger frame, wait (bounded by camera_sync_wait_timeout_ms)
+  // for a closer one. Only helps cameras that lag. Measured on the vehicle
+  // record: 60 ms tolerance, 120 ms timeout -> worst-camera skew p50
+  // 89->46 ms, p99 144->72 ms, frame time p50 35->63 ms. Tighter tolerances
+  // buy little (the six decodes cannot finish closer than ~50 ms apart) and
+  // cost about as much as they buy. Off by default.
+  optional bool enable_camera_sync_wait = 55 [default = false];
+  // Max |measurement_time| offset between the trigger frame and any other.
+  // Frames outside it are still accepted once the timeout expires, or as soon
+  // as a later pass starts to drift further away.
+  optional double camera_sync_tolerance_ms = 56 [default = 60.0];
+  // Upper bound on the wait per frame; 0 disables waiting. Keep it near one
+  // frame period: waiting longer than the period makes E2E fall behind.
+  optional double camera_sync_wait_timeout_ms = 57 [default = 120.0];
+  // Preferred input for ExternalCommand. Leave empty to use RoutingResponse.
+  optional string planning_command_topic = 59;
+  // Allow limited lane-following departure on a new route in simulation.
+  optional bool enable_route_departure = 60 [default = false];
+  // Pass stationary obstacles on a map-checked path and return to the route.
+  optional bool enable_obstacle_bypass = 61 [default = false];
+  // Simulation only. Allow a latched obstacle to clear after this many seconds
+  // without a matching detection from the same stopped pose. Zero disables it.
+  optional double planning_obstacle_stop_clear_after_s = 62 [default = 0.0];
+  // PadMessage topic used for explicit stop, resume, and manual lane-change
+  // commands.
+  optional string planning_pad_topic = 71;
+  // Kept unavailable field numbers so old serialized configs cannot be
+  // accidentally interpreted as a different behavior in a future version.
+  reserved 63 to 70;
+  reserved 72 to 78;
+  // Apply shared path/speed planning and map/obstacle/stop corrections.
+  // False publishes the planner's samples with coordinate conversion and any
+  // missing dynamics filled in. A planner may fit its own Control reference.
+  // Pad STOP, no-route/reverse holds and invalid-input checks still apply.
+  optional bool enable_postprocessing = 79 [default = true];
+}
+
+message E2EPlugin {
+  optional string name = 1;
+  optional string type = 2;
+}
+
+message E2EPipeline {
+  optional E2EPlugin input = 1;
+  optional E2EPlugin model = 2;
+  optional E2EPlugin output = 3;
+}
+
+
+message CameraDetectionBEV {
+  optional string camera_name = 1 [default = "front_6mm"];
+  optional double timestamp_offset = 2 [default = 0.0];
+  optional perception.PluginParam plugin_param = 3;
+  optional bool enable_undistortion = 4 [default = false];
+  optional int32 gpu_id = 5;
+  optional DetectionChannel channel = 6;
+  optional string frame_id = 7;
+}
+
+message DetectionChannel {
+  repeated string input_camera_channel_name = 1;
+  
+}
