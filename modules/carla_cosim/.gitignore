@@ -1,0 +1,12 @@
+.build/
+cpp/build/
+cpp/gen/
+__pycache__/
+.pytest_cache/
+
+/dist/
+/run/
+/third_party/
+*.py[cod]
+*.local.yaml
+*.log

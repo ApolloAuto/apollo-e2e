@@ -1,0 +1,10 @@
+module_config {
+  module_library: "modules/carla_cosim/libcarla_cosim_component.so"
+  components {
+    class_name: "CarlaCosimComponent"
+    config {
+      name: "carla_cosim_cpp"
+      config_file_path: "modules/carla_cosim/conf/obstacle.pb.txt"
+    }
+  }
+}

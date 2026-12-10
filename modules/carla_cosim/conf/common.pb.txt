@@ -1,0 +1,277 @@
+# mainboard 按 DAG 的 config_file_path 加载模式配置，模式配置通过 base_config_file 继承本文件。
+# 同一参数以模式配置为准。改通道名看这里的 *_channel，开关通道改对应模式的 publish_* / subscribe_*。
+# sensor.pb.txt 发布传感器数据，obstacle.pb.txt 用 CARLA 障碍物和交通灯作为 Apollo 输入。
+# compass.pb.txt 是实时 Compass（sensor + STREAM）。obstacle_lockstep.pb.txt 和 compass_lockstep.pb.txt 用于锁步运行。
+# 以「# 字段名」开头的行是可选示例。保留注释时，组件按所选模式取默认值。
+
+# CARLA 连接与仿真时钟
+host: "127.0.0.1"            # CARLA 服务端地址，可由环境变量 CARLA_HOST 覆盖。
+port: 2000                   # CARLA 的 RPC 端口，可由 CARLA_PORT 覆盖。
+timeout_s: 60.0              # CARLA 客户端等待 RPC 或推进一帧的超时（秒）。
+town: "Town10HD_Opt"         # 要加载的 CARLA 地图名。选中路口任务时使用任务指定的地图。
+fixed_delta_s: 0.01          # 每个物理帧推进的仿真时间（秒），0.01 对应 100 Hz。
+substep_delta_s: 0.005       # 单次物理积分子步的最长时间（秒）。
+max_substeps: 10             # 每帧最多的物理子步数。max_substeps × substep_delta_s 须大于等于 fixed_delta_s。
+time_base_s: 1700000000.0    # LOCKSTEP 消息的起始时间戳（Unix 秒），之后累加仿真时间。STREAM 使用系统时间。
+clock_settle_s: 0.001        # 每次发布 /clock 后等待的实际时间（秒），让订阅方先收到时钟再收到车辆状态。
+max_sim_s: 0                 # 最长仿真时长（仿真秒），0 表示不限时。
+weather: "ClearNoon"         # apply_weather 开启时应用的 CARLA 天气预设，此处为晴天正午。
+# apply_weather: true        # 启动时应用天气。默认仅实时 sensor 保留服务端天气，其余模式应用预设。
+# restore_async_on_exit: true  # 退出时强制恢复异步并清除固定步长。省略时还原启动前的世界设置。
+
+# 主车与出生点
+# driver: APOLLO             # APOLLO 由 Apollo 驱动，AUTOPILOT 交给 CARLA 交通管理器。省略时 STREAM 和锁步 Compass 用 APOLLO，其余锁步用 AUTOPILOT。
+# ego_blueprint: "vehicle.ue4.audi.tt"  # 主车车型的 CARLA 蓝图 ID。sensor 默认用此车型，其余模式默认用 vehicle.lincoln.mkz。
+ego_role_name: "hero"        # 主车在 CARLA 中的角色名，供其他客户端识别。
+# spawn_index: 0             # 地图推荐出生点的索引，从 0 开始。未指定坐标时使用，锁步 Compass 默认 10，其余默认 0。
+# use_explicit_spawn: true   # 使用下列四个 CARLA 世界坐标字段指定出生位姿。启用时四项均须提供，或由所选任务补齐。
+# spawn_x: 40.398            # 出生点的 CARLA 世界 X（米），与本桥接的 ENU X 同向。
+# spawn_y: 42.595            # 出生点的 CARLA 世界 Y（米），与本桥接的 ENU Y 反向。
+# spawn_z: 0.4               # 出生点的 CARLA 世界 Z（米），向上为正。
+# spawn_yaw: 89.249          # 出生航向（度），从 CARLA +X 朝 +Y 旋转为正。
+# rig_origin_height_m: 0.0   # 定位参考点和车载相机组原点相对主车原点的高度（米）。省略时取 rig 的 origin_height_m，均未设时为 0。
+ego_settle_brake_s: 1.0      # 主车生成后持续踩刹车的仿真时间（秒），让悬架稳定。
+measure_geometry: true       # 从 CARLA 车轮位置测量后轴位置与轴距。关闭时使用下列两个值。
+rear_axle_x_m: -1.3995965    # 后轴中心相对主车原点的纵向位置（米），负数在原点后方。
+wheel_base_m: 2.6420616      # 前后轴中心的距离（米）。
+max_wheel_steer_deg: 30.0    # 写入 CARLA 转向轮的最大转角（度），也限制实时轨迹跟踪的转角。
+# measure_max_steer: true    # 启动时实测满舵角，用轮角计算底盘转向反馈。锁步默认开启，关闭时按施加的转向指令反馈。
+geometry_settle_ticks: 40    # 测量满舵角时，打满方向和回正各保持的物理帧数。
+steer_ratio: 16.0            # 方向盘转角与车轮转角之比，测量满舵角时用于核对 Apollo 车辆参数。
+vehicle_param_file: "/apollo/modules/common/data/vehicle_param.pb.txt"  # 测量满舵角时读取的 Apollo 车辆参数文件，用于核对转角上限和转向比。
+autopilot_speed_diff_pct: 30.0  # AUTOPILOT 主车相对限速的降速百分比，30 表示目标速度比限速低 30%。
+# sticky_control: true       # 设置 CARLA 主车蓝图的 sticky_control，启用时沿用上次控制指令。默认在 STREAM + APOLLO 且开启 publish_compass 时启用。
+# collision_sensor: true     # 在主车安装碰撞传感器，记录碰撞帧和次数。锁步默认开启。
+
+# Cyber 通道与服务。发布和订阅方向均从本组件看，括号内为对应开关。
+clock_channel: "/clock"                                      # 发布时钟（publish_clock）。
+localization_channel: "/apollo/localization/pose"            # 发布主车定位（publish_localization）。
+chassis_channel: "/apollo/canbus/chassis"                    # 发布速度、油门、刹车和转向反馈（publish_chassis）。
+tf_channel: "/tf"                                            # 发布坐标变换（publish_tf），坐标系名称见下方。
+control_channel: "/apollo/control"                           # 订阅主车控制指令（subscribe_control）。
+planning_channel: "/carla/compass/drive_trajectory"          # STREAM 订阅的规划轨迹（subscribe_planning）。
+standard_planning_channel: "/apollo/planning"                # LOCKSTEP 订阅的规划轨迹（subscribe_planning）。
+planning_command_channel: "/apollo/planning/command"         # 订阅规划命令，以确认已下发路线（request_routing）或转发其中的路由（relay_planning_command）。
+routing_response_channel: "/apollo/routing_response"         # 发布从规划命令中取出的路由响应（relay_planning_command）。
+lane_follow_service: "/apollo/external_command/lane_follow"  # 向 Apollo 请求到目标点的车道跟随路线（request_routing）。
+perception_channel: "/apollo/perception/obstacles"           # 发布供预测、规划使用的 CARLA 障碍物真值（publish_perception）。
+truth_channel: "/carla/ground_truth/obstacles"               # 发布评估用的障碍物真值（publish_truth），留空也会关闭此输出。
+traffic_light_channel: "/apollo/perception/traffic_light"    # 发布使用 Apollo 信号灯 ID 的灯色（publish_traffic_lights）。
+raw_lidar_channel: "/apollo/sensor/lidar/carla/PointCloud2"  # 发布原始激光雷达点云（publish_raw_lidar）。
+compass_frame_channel: "/carla/compass/planning_frame"       # 发布含定位、底盘、路面和障碍物的 Compass 规划输入帧（publish_compass）。
+traversable_cloud_channel: "/apollo/sensor/lidar/traversable_cloud_map"  # 单独发布可行驶路面点云（publish_traversable_cloud）。
+world_frame: "world"                 # 世界坐标系名，作为定位 TF 的父坐标系。
+localization_frame: "localization"   # 主车定位 TF 的子坐标系，也是原始激光雷达 TF 的父坐标系。
+map_file: "/apollo/modules/map/data/carla_town10hd/base_map.txt"  # 发布交通灯时从此 Apollo 地图文件匹配信号灯 ID，应与 town 对应。
+
+# 规划、控制与路由时序
+planning_period_s: 0.1       # 障碍物输入和地图路面的发布周期（仿真秒），非 sensor 模式按此周期触发规划帧。须为物理步长的整数倍。
+planning_timeout_s: 5.0      # 锁步在一个规划帧上等待匹配轨迹的最长实际时间（秒）。
+control_timeout_s: 3.0       # STREAM 控制指令的最大有效年龄，LOCKSTEP 等待匹配控制指令的最长实际时间（秒）。
+timestamp_tolerance_s: 0.000001  # 锁步匹配定位、规划和控制时间戳的容差（秒），此处为 1 微秒。
+startup_hold_s: 2.0          # 发起路由请求前等待的仿真秒数，也是锁步 Compass 用 Apollo 驱动时的起步制动时长。
+routing_retry_s: 1           # 路由服务未就绪或请求未获接受时，两次尝试之间等待的实际时间（秒）。
+routing_response_timeout_s: 5  # 单次路由服务请求等待响应的上限（实际秒）。
+# routing_timeout_s: 30      # 整个路由请求含重试的总时限（实际秒）。默认取 30 秒与 10 × control_timeout_s 中的较大值。
+# truth_period_s: 0.1        # 评估真值的独立发布周期（仿真秒），须为物理步长的整数倍。省略时跟随相机组采集，无相机组时取 camera_period_s。
+
+# 背景交通与障碍物真值
+seed: 2026                   # 生成背景车辆、行人及设置 CARLA 交通管理器使用的随机种子。
+# traffic_vehicles: 10       # 尝试生成的背景车辆数，不含主车。锁步 Compass 默认 0，其余模式默认 10。
+# traffic_walkers: 15        # 尝试生成的行人数。锁步 Compass 默认 0，其余模式默认 15。
+traffic_manager_port: 8000   # CARLA 交通管理器端口，可由 CARLA_TM_PORT 覆盖。
+traffic_ego_clearance_m: 10  # 生成背景车辆时排除距主车不超过此距离的出生点（米）。
+walker_radius_m: 80.0        # 在主车出生位置周围寻找行人出生点和目标点的半径（米）。
+walker_nav_tries: 200        # 每名行人查找附近导航点的尝试次数。出生点共享总次数，目标点按人计算。
+walker_spawn_raise_m: 1      # 在导航点上方生成行人时增加的高度（米）。
+walker_default_speed_mps: 1.4  # 行人蓝图未提供可用推荐速度时采用的行走速度（米/秒）。
+walker_cross_factor: 0.1     # 允许横穿道路的行人比例，范围 0～1，0.1 表示 10%。
+truth_radius_m: 80.0         # 只输出包围盒中心距主车不超过此水平距离的车辆和行人真值（米）。
+
+# 路线、终点与地图路面
+route_enabled: true          # 启用路线，用于生成 Compass 路线或选择 Apollo 路由终点。
+# route_distance_m: 250.0    # 未指定终点时沿车道向前找终点的距离（米）。锁步 Compass 默认 60，其余模式默认 250。
+# route_target_speed_mps: 8.0  # 路由请求和 Compass 规划帧的目标速度（米/秒）。所选任务可提供此值，锁步 Compass 默认 3，普通路线默认 8。
+# route_end_enabled: false   # 设为 true 时使用下面的 ENU 终点，X 和 Y 都要填。选择路口任务时默认开启。
+# route_end_x_m: 70.048      # 终点在 Apollo ENU 世界坐标系的东向位置（米），等于 CARLA X。
+# route_end_y_m: -69.838     # 终点在 Apollo ENU 世界坐标系的北向位置（米），等于负的 CARLA Y。
+# route_end_heading_rad: 0.0  # 可选终点航向（弧度），从东向北为正。省略时取终点车道朝向。
+mission_waypoint_step_m: 5   # 请求 Apollo 路由且未指定终点时，沿车道挑选终点的采样间距（米）。
+route_step_m: 1.0            # 构造 Compass 路线及其前方预览时的纵向采样步长（米）。
+route_snap_tolerance_m: 3    # 构造 Compass 路线时，指定终点到最近可行驶车道中心点允许的最大水平距离（米）。
+route_search_limit: 25000    # 为指定终点搜索前向车道路线时允许记录的最多节点数。
+project_behind_m: 6          # 将车辆投影到路线上时，从上次进度向后搜索的距离（米）。
+project_ahead_m: 12          # 将车辆投影到路线上时，从上次进度向前搜索的距离（米）。
+route_preview_length_m: 24.0  # Compass 规划输入帧中，从当前进度向前提供的路线长度上限（米）。
+route_apron_m: 12.0          # 路线在任务终点之后额外延伸的长度（米），供预览和路面采样使用。
+surface_spacing_m: 0.35      # 用地图生成可行驶路面时，沿车道和横跨车道的点间距（米）。
+surface_behind_m: 12.0       # 地图路面向当前进度后方覆盖的距离（米），也用于在路线起点后方补点。
+surface_ahead_m: 60.0        # 地图路面向当前进度前方覆盖的距离（米）。
+# stop_at_goal: true         # 到达有效任务终点且车速足够低时结束仿真，默认仅 LOCKSTEP + APOLLO 开启。
+# goal_radius_m: 3           # 结束仿真要求主车到终点的水平距离小于此值（米）。锁步 Compass 默认 2，其余为 3。
+goal_speed_mps: 0.2          # 结束仿真还要求主车纵向速度绝对值小于此值（米/秒）。
+
+# 实时 Compass 轨迹跟踪。APOLLO 驱动且尚未收到控制指令时，组件可跟踪规划轨迹驱动车辆。
+tracker {
+  module: "compass_carla"  # 接受的规划消息 header.module_name。锁步 Compass 也用它匹配规划来源。
+  max_age_s: 0.4           # 规划轨迹和导航剩余距离各自允许的最大年龄（秒）。
+  speed_preview_s: 0.45    # 从当前时刻向轨迹前方预读目标速度的时间（秒）。
+  lookahead_min_m: 2       # 转向目标的最小前视距离（米）。实际前视距离取此值和下方速度公式中的较大值。
+  lookahead_base_m: 1      # 前视距离公式的固定项（米），公式为固定项 + 车速绝对值 × lookahead_s。
+  lookahead_s: 0.9         # 将车速换算成额外前视距离的时间（秒）。
+  min_forward_m: 0.15      # 候选转向目标相对主车定位点的前向距离须大于此值（米）。
+  stop_speed_mps: 0.05     # 规划目标速度或到终点的制动限速不高于此值时制动（米/秒）。
+  stop_distance_m: 1       # 计算制动限速时预留的终点距离（米），剩余距离不超过此值时停止跟踪轨迹。
+  reaction_s: 0.25         # 计算可用制动距离时，除导航数据年龄外额外预留的反应时间（秒）。
+  decel_mps2: 1            # 由剩余距离估算制动限速所用的减速度大小（米/秒²）。
+  overspeed_mps: 0.4       # 超过路线目标速度或终点制动限速多少后制动（米/秒）。
+}
+
+# 车载相机组、Dreamview 预览与帧同步
+rig_file: "modules/carla_cosim/conf/rig_nuscenes.pb.txt"  # 车载相机组的标定文件，先从声明它的配置文件目录查找，再查 APOLLO_CONF_PATH。
+# 切换 FlowAD 时将 rig_file 改为 modules/carla_cosim/conf/rig_flowad.pb.txt。也可用内联 cameras 列表覆盖文件中的相机列表。
+post_process_profile: "AutomotiveHDRClean"  # 车载相机组使用的 CARLA 后处理预设，单个相机可覆盖。
+camera_period_s: 0.1         # 车载相机组的同步采集周期（仿真秒），0.1 对应 10 Hz，须为物理步长的整数倍。
+camera_srgb: true            # 发布 BGR 图像前将线性像素值转为 sRGB。单个相机可覆盖。
+dreamview_hd: false          # 启用时将预览源相机按两倍宽高渲染，常规通道仍按原尺寸发布，并额外输出高清图。
+preview_camera: "camera_front"                # Dreamview 高清预览取用的车载相机名，须包含在启用的相机组中。
+preview_channel: "/carla/dreamview/front/image"  # 发布高清预览图的通道（dreamview_hd）。
+trigger_camera: "camera_rear"  # 同组图像收齐后，在常规相机通道中最后发布此相机，便于下游以它触发处理。
+camera_queue_size: 8         # 每个车载相机最多缓存的原始图像帧数，满时丢最旧帧。
+camera_phase_timeout_s: 60   # 启动时等待所有车载相机采到两个共同帧号的最长实际时间（秒）。
+camera_resync_on_miss: true  # 未收到预期的同帧图像组时，允许重新对齐相机组的采集帧号。
+# camera_max_lead_ticks: 10  # STREAM 允许物理帧领先最早待发布图像组的帧数。默认一个相机周期，0 关闭该限制。
+# camera_job_limit: 2        # 同时排队或正在发布的相机组数上限，队满时丢弃新组。默认 STREAM 为 2，LOCKSTEP 为 4。
+# camera_wait_timeout_s: 0.2  # 收齐同一帧全部车载图像的实际等待上限（秒）。默认 STREAM 为两个相机周期，LOCKSTEP 取 planning_timeout_s。
+camera_playout_delay_s: 0.05  # LOCKSTEP + AUTOPILOT 的相机组从建立发布任务到允许发出的最短实际时间（秒）。
+state_history_ticks: 128     # 缓存多少个物理帧的车辆状态，供延迟到达的雷达和追车图像按帧号匹配。
+state_buffer_ticks: 12       # 锁步 sensor + AUTOPILOT 预取车辆状态的缓冲容量（物理帧），启动时预填。
+
+# 追车相机拍摄并发布 Cyber 图像，由模式配置的 publish_chase_camera 开启。安装位置相对主车原点。
+chase_camera {
+  name: "camera_chase"                         # CARLA 角色名，也写入图像的 frame_id。
+  channel: "/apollo/sensor/camera/chase/image"  # 发布追车图像的 Cyber 通道。
+  width: 800          # 裁剪后输出图像的宽度（像素）。
+  height: 450         # 裁剪后输出图像的高度（像素）。
+  render_width: 800   # CARLA 裁剪前的渲染宽度（像素）。
+  render_height: 450  # CARLA 裁剪前的渲染高度（像素）。
+  crop_x: 0           # 裁剪左边缘距渲染图左边缘的像素数。
+  crop_y: 0           # 裁剪上边缘距渲染图上边缘的像素数。
+  fov_deg: 90.0       # 水平视场角（度）。
+  position_x: -8.0    # 纵向偏移（米），向前为正，-8 表示车后 8 米。
+  position_y: 0.0     # 横向偏移（米），向左为正。
+  position_z: 4.0     # 高度偏移（米），向上为正。
+  roll: 0.0           # 绕前向轴的横滚角（弧度），转为度后按原符号传入 CARLA。
+  pitch: 0.3490658504  # 俯仰角（弧度），正值向下看，此处俯视约 20 度。
+  yaw: 0.0            # 偏航角（弧度），正值向左看。
+  sensor_tick_s: 0.1  # 追车相机独立的采集周期（仿真秒），此处为 10 Hz。
+  camera_srgb: false  # 保留追车相机的原始 BGR 像素值，覆盖上方全局 sRGB 设置。
+}
+
+# CARLA 观察者控制服务端窗口的视角，可独立于追车相机使用。
+spectator_follow: false           # 启用后移动 CARLA 观察者，使窗口视角跟随主车。
+spectator_follow_distance_m: 8.0  # 观察者沿主车前向轴向后退的距离（米）。
+spectator_follow_height_m: 4.0    # 在后移的位置上再向世界坐标上方抬高的距离（米）。
+spectator_follow_pitch_deg: -20.0  # CARLA 观察者俯仰角（度），负值向下看，偏航跟随主车。
+# spectator_period_s: 0.1         # 跟随视角的更新周期（仿真秒）。锁步 sensor + AUTOPILOT 默认 0.1 秒，其余默认每个物理帧更新。
+
+# 激光雷达帧缓存。两种雷达各有自己的队列。
+lidar_queue_size: 2          # 每个雷达最多缓存的待处理扫描帧数，满时丢最旧帧。
+# lidar_history_ticks: 30    # 扫描帧相对最新车辆状态可滞后的窗口（物理帧），达到此值即丢弃。默认取 16 帧与该雷达三个采集周期帧数中的较大值。
+
+# 原始激光雷达（publish_raw_lidar）。安装使用 CARLA 主车坐标，X 向前、Y 向右、Z 向上。
+raw_lidar {
+  role_name: "carla_lidar"   # 传感器在 CARLA 中的角色名。
+  frame_id: "carla_lidar"    # 原始点云的坐标系名，也是对应 TF 的子坐标系。输出点坐标为前、左、上。
+  channels: 32               # 垂直方向的激光线数。
+  range_m: 80.0              # 激光束最大探测距离（米）。
+  upper_fov_deg: 10.0        # 最高激光束的仰角（度），水平为 0，向上为正。
+  lower_fov_deg: -30.0       # 最低激光束的仰角（度），负值向下。
+  horizontal_fov_deg: 360.0  # 水平扫描范围（度），360 覆盖整圈。
+  # sensor_tick_s: 0.1       # 扫描采集周期（仿真秒），省略时取 planning_period_s。
+  # rotation_frequency_hz: 10  # 旋转频率（圈/秒），默认每个采集周期转一圈。
+  # points_per_second: 288000  # 所有线合计的采样点数（点/秒），默认按线数 × 900 ÷ 采集周期（秒）计算。
+  mount_x_from_bbox_front: false  # X 以车身包围盒中心为基准，改为 true 则从包围盒前端算起。
+  mount_x_m: 0.0             # 从选定的 X 基准向前的安装偏移（米）。
+  mount_y_m: 0.0             # 从主车原点向右的安装偏移（米）。
+  mount_z_from_bbox_top: true  # Z 从车身包围盒顶面算起，false 时从中心高度算起。
+  mount_z_m: 0.2             # 从选定的 Z 基准向上的安装偏移（米），此处高出车顶 0.2 米。
+  mount_roll_deg: 0.0        # CARLA 安装横滚角（度），绕前向轴。
+  mount_pitch_deg: 0.0       # CARLA 安装俯仰角（度），正值向上。
+  mount_yaw_deg: 0.0         # CARLA 安装偏航角（度），正值向右。
+}
+
+# Compass 语义激光雷达。开启 publish_compass 或 publish_traversable_cloud 且 compass_route_surface 为 false 时使用。
+# 设为 true 的 compass_route_surface 使用车道地图生成路面，适用于 compass_lockstep.pb.txt。
+compass_lidar {
+  role_name: "compass_lidar"  # 语义传感器在 CARLA 中的角色名。
+  # frame_id: "world"         # 路面点云的坐标系标签，默认取 world_frame。点坐标已转换到世界 ENU。
+  channels: 160               # 垂直方向的激光线数。
+  range_m: 55.0               # 激光束最大探测距离（米）。
+  upper_fov_deg: 4.0          # 最高激光束的仰角（度），水平为 0，向上为正。
+  lower_fov_deg: -48.0        # 最低激光束的仰角（度），负值向下。
+  horizontal_fov_deg: 360.0   # 水平扫描范围（度），360 覆盖整圈。
+  # sensor_tick_s: 0.1        # 扫描采集周期（仿真秒），省略时取 planning_period_s。
+  # rotation_frequency_hz: 10  # 旋转频率（圈/秒），默认每个采集周期转一圈。
+  # points_per_second: 576000  # 所有线合计的采样点数（点/秒），默认按线数 × 360 ÷ 采集周期（秒）计算。
+  mount_x_from_bbox_front: true  # X 从车身包围盒前端算起，false 时从中心算起。
+  mount_x_m: 0.12             # 从选定的 X 基准向前的安装偏移（米）。
+  mount_y_m: 0.0              # 从主车原点向右的安装偏移（米）。
+  mount_z_from_bbox_top: false  # Z 从车身包围盒中心高度算起，true 时从顶面算起。
+  mount_z_extent_fraction: 0.45  # 在 Z 基准上额外抬高的比例，乘以包围盒半高，此处为半高的 45%。
+  mount_z_m: 0.0              # 在上述高度基础上再向上增加的固定偏移（米）。
+  mount_roll_deg: 0.0         # CARLA 安装横滚角（度），绕前向轴。
+  mount_pitch_deg: 0.0        # CARLA 安装俯仰角（度），正值向上。
+  mount_yaw_deg: 0.0          # CARLA 安装偏航角（度），正值向右。
+  cell_size_m: 0.45           # 路面点去重所用的网格边长（米）。
+  road_behind_m: 10           # 保留雷达后方多远的路面点（米），以下裁剪距离均在雷达坐标系中计算。
+  road_ahead_m: 16            # 保留雷达前方多远的路面点（米）。
+  road_half_width_m: 15       # 保留中心线左右各多宽的路面点（米）。
+  obstacle_behind_m: 12       # 在雷达后方多远以内提取障碍物（米）。
+  obstacle_ahead_m: 42        # 在雷达前方多远以内提取障碍物（米）。
+  obstacle_half_width_m: 18   # 提取中心线左右各多宽范围内的障碍物（米）。
+  ground_history_s: 8         # 地面点最多保留的仿真秒数，用历史观测补充当前车底的路面。
+  ground_margin_m: 10         # 在主车长度上加多少米作为地面历史缓存半径，圆心在雷达位置。
+  min_box_size_m: 0.3         # 障碍物包围盒长、宽、高各自的最小值（米）。
+  track_gap_s: 0.5            # 同一目标连续两次观测可沿用速度估计的最大仿真时间间隔（秒）。
+  velocity_history_weight: 0.6  # 速度平滑时旧速度的权重（0～1），此处为 60% 旧速度加 40% 本次位移估速。
+}
+
+# 路口任务模板。仅 STREAM + sensor + APOLLO 且 publish_compass、route_enabled 均开启时可选。
+# mission: "left"            # 按下方 name 选择 left（左转）、right（右转）或 straight（直行）。留空走普通出生点和路线。
+# 选中模板后使用其地图，模板补齐未显式设置的出生点、终点和目标速度。出生点填 CARLA 坐标，终点填 Apollo ENU 坐标。
+missions {  # 左转任务
+  name: "left"          # 供 mission 选择的任务名。
+  town: "Town10HD_Opt"  # 本任务使用的 CARLA 地图。
+  speed_mps: 3.0        # 任务目标速度（米/秒）。
+  spawn_x: 40.398       # 出生点 CARLA 世界 X（米）。
+  spawn_y: 42.595       # 出生点 CARLA 世界 Y（米）。
+  spawn_z: 0.4          # 出生点 CARLA 世界 Z（米），向上为正。
+  spawn_yaw: 89.249     # 出生航向（CARLA 度），从 +X 朝 +Y 为正。
+  goal_x_enu: 70.048    # 终点 ENU 东向坐标（米），等于 CARLA X。
+  goal_y_enu: -69.838   # 终点 ENU 北向坐标（米），等于负的 CARLA Y。
+}
+
+missions {  # 右转任务
+  name: "right"         # 供 mission 选择的任务名。
+  town: "Town10HD_Opt"  # 本任务使用的 CARLA 地图。
+  speed_mps: 3.0        # 任务目标速度（米/秒）。
+  spawn_x: 40.398       # 出生点 CARLA 世界 X（米）。
+  spawn_y: 42.595       # 出生点 CARLA 世界 Y（米）。
+  spawn_z: 0.4          # 出生点 CARLA 世界 Z（米），向上为正。
+  spawn_yaw: 89.249     # 出生航向（CARLA 度），从 +X 朝 +Y 为正。
+  goal_x_enu: 23.64     # 终点 ENU 东向坐标（米），等于 CARLA X。
+  goal_y_enu: -66.279   # 终点 ENU 北向坐标（米），等于负的 CARLA Y。
+}
+
+missions {  # 直行任务
+  name: "straight"      # 供 mission 选择的任务名。
+  town: "Town10HD_Opt"  # 本任务使用的 CARLA 地图。
+  speed_mps: 3.0        # 任务目标速度（米/秒）。
+  spawn_x: 17.138       # 出生点 CARLA 世界 X（米）。
+  spawn_y: 69.77        # 出生点 CARLA 世界 Y（米）。
+  spawn_z: 0.4          # 出生点 CARLA 世界 Z（米），向上为正。
+  spawn_yaw: 0.073      # 出生航向（CARLA 度），从 +X 朝 +Y 为正。
+  goal_x_enu: 70.048    # 终点 ENU 东向坐标（米），等于 CARLA X。
+  goal_y_enu: -69.838   # 终点 ENU 北向坐标（米），等于负的 CARLA Y。
+}

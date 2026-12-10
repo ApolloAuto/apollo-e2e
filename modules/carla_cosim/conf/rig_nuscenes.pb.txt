@@ -1,0 +1,110 @@
+# Derived from conf/rig_nuscenes.yaml. RPY in FLU radians, distances in metres.
+origin_height_m: 0.0
+
+cameras {
+  name: "camera_front"
+  channel: "/apollo/sensor/camera/front/image"
+  width: 704
+  height: 396
+  render_width: 728
+  render_height: 414
+  crop_x: 0
+  crop_y: 0
+  fov_deg: 66.87663351867367
+  position_x: 1.721972747902908
+  position_y: 0.004721413661914519
+  position_z: 1.494912919049999
+  roll: 0.01223050735297145
+  pitch: -0.008558681131168934
+  yaw: 0.01013729387152945
+}
+
+cameras {
+  name: "camera_right_front"
+  channel: "/apollo/sensor/camera/right_front/image"
+  width: 704
+  height: 396
+  render_width: 720
+  render_height: 398
+  crop_x: 0
+  crop_y: 0
+  fov_deg: 66.13122508348596
+  position_x: 1.580785765264197
+  position_y: -0.4990994593554322
+  position_z: 1.51749368405
+  roll: 0.01583300423918702
+  pitch: -0.00576628984897829
+  yaw: -1.004967892627003
+}
+
+cameras {
+  name: "camera_left_front"
+  channel: "/apollo/sensor/camera/left_front/image"
+  width: 704
+  height: 396
+  render_width: 728
+  render_height: 396
+  crop_x: 0
+  crop_y: 0
+  fov_deg: 66.66485113034987
+  position_x: 1.575235332952716
+  position_y: 0.5004795697641794
+  position_z: 1.50696032589
+  roll: 0.00401838764213654
+  pitch: -0.01720241326197696
+  yaw: 0.9657969668170943
+}
+
+cameras {
+  name: "camera_rear"
+  channel: "/apollo/sensor/camera/rear/image"
+  width: 704
+  height: 396
+  render_width: 754
+  render_height: 420
+  crop_x: 0
+  crop_y: 0
+  fov_deg: 94.15130077279879
+  position_x: 0.05524525806797512
+  position_y: 0.01078697015101576
+  position_z: 1.56794286957
+  roll: -0.01120271245105508
+  pitch: -0.006903514478186427
+  yaw: 3.132434694785496
+}
+
+cameras {
+  name: "camera_left_rear"
+  channel: "/apollo/sensor/camera/left_rear/image"
+  width: 704
+  height: 396
+  render_width: 730
+  render_height: 412
+  crop_x: 0
+  crop_y: 0
+  fov_deg: 66.9298910186742
+  position_x: 1.048509631612201
+  position_y: 0.483028755374294
+  position_z: 1.56210154484
+  roll: 0.002472453612562763
+  pitch: -0.02065457908320702
+  yaw: 1.895002254020929
+}
+
+cameras {
+  name: "camera_right_rear"
+  channel: "/apollo/sensor/camera/right_rear/image"
+  width: 704
+  height: 396
+  render_width: 726
+  render_height: 408
+  crop_x: 0
+  crop_y: 0
+  fov_deg: 66.85168984184293
+  position_x: 1.059422449293256
+  position_y: -0.4672143078516392
+  position_z: 1.55050857555
+  roll: 0.001979913741712768
+  pitch: -0.01157019607666091
+  yaw: -1.963907346142707
+}

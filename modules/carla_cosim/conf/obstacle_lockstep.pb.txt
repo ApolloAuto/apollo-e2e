@@ -1,0 +1,25 @@
+# 障碍物输入模式。发布 Apollo 感知障碍物和交通灯，使用 /clock
+# 驱动 Planning/Control 闭环，不发布 RGB 和原始雷达。
+base_config_file: "modules/carla_cosim/conf/common.pb.txt"
+mode: "obstacle"
+execution: LOCKSTEP
+driver: APOLLO
+ego_blueprint: "vehicle.lincoln.mkz"
+publish_localization: true         # /apollo/localization/pose
+publish_chassis: true              # /apollo/canbus/chassis
+publish_tf: true                   # /tf
+publish_cameras: false             # 各相机通道名见 rig_nuscenes.pb.txt
+dreamview_hd: false                # /carla/dreamview/front/image
+publish_chase_camera: false        # /apollo/sensor/camera/chase/image
+publish_raw_lidar: false           # /apollo/sensor/lidar/carla/PointCloud2
+publish_compass: false             # /carla/compass/planning_frame
+publish_traversable_cloud: false   # /apollo/sensor/lidar/traversable_cloud_map
+publish_truth: false               # /carla/ground_truth/obstacles（评估）
+publish_perception: true           # /apollo/perception/obstacles（供预测、规划）
+publish_traffic_lights: true       # /apollo/perception/traffic_light
+relay_planning_command: true       # /apollo/planning/command → /apollo/routing_response
+request_routing: true              # /apollo/external_command/lane_follow 服务
+publish_clock: true                # /clock
+subscribe_control: true            # /apollo/control
+subscribe_planning: true           # /apollo/planning
+collision_sensor: true
