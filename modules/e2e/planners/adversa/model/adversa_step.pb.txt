@@ -1,0 +1,12 @@
+info {
+  name: "adversa_denoise"
+  framework: Onnx
+  proto_file { file: "step_seeded.onnx" }
+  weight_file { file: "step_seeded.onnx" }
+  inputs { name: "actions" shape: 1 shape: 8 shape: 3 }
+  inputs { name: "context" shape: 1 shape: 145 shape: 256 }
+  inputs { name: "condition" shape: 1 shape: 256 }
+  inputs { name: "index" shape: 1 }
+  inputs { name: "use_cuda_seed" shape: 1 }
+  outputs { name: "result" shape: 1 shape: 8 shape: 3 }
+}

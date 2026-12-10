@@ -1,0 +1,4 @@
+<library path="modules/e2e/planners/adversa/libadversa_model.so">
+    <class type="apollo::perception::camera::AdversaPlanner" base_class="apollo::perception::camera::BaseE2EModel"></class>
+    <class type="apollo::perception::camera::AdversaCarlaPlanner" base_class="apollo::perception::camera::BaseE2EModel"></class>
+</library>
