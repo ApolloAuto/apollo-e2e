@@ -1,0 +1,8 @@
+# JPEG to BGR config for front camera
+output_channel: "/apollo/sensor/camera/front/image"
+image_pool_size: 10
+width: 0
+height: 0
+save_images: false
+save_path: "/apollo_workspace/jpeg_images/front/"
+save_interval: 30

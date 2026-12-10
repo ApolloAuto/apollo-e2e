@@ -1,0 +1,39 @@
+module_config {
+  module_library: "modules/carla_cosim/libcarla_cosim_component.so"
+  components {
+    class_name: "CarlaCosimComponent"
+    config {
+      name: "carla_cosim_cpp"
+      config_file_path: "modules/carla_cosim/conf/compass.pb.txt"
+    }
+  }
+}
+
+module_config {
+  module_library: "modules/compass/onboard/executor_component/libexecutor_component.so"
+  components {
+    class_name: "CarlaExecutorComponent"
+    config {
+      name: "compass_carla"
+      readers {
+        channel: "/carla/compass/planning_frame"
+        pending_queue_size: 1
+      }
+      flag_file_path: "modules/compass/onboard/executor_component/conf/executor_stream_drive.conf"
+    }
+  }
+}
+
+module_config {
+  module_library: "modules/compass/onboard/executor_component/liblidar_map_component.so"
+  components {
+    class_name: "RollingLidarMapComponent"
+    config {
+      name: "compass_lidar_map"
+      readers {
+        channel: "/apollo/sensor/lidar/carla/PointCloud2"
+        pending_queue_size: 3
+      }
+    }
+  }
+}

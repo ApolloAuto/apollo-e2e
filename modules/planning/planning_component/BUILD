@@ -8,13 +8,11 @@ apollo_component(
     name = "libplanning_component.so",
     srcs = [
         "planning_component.cc",
-        "navi_planning.cc",
         "on_lane_planning.cc",
         "planning_base.cc",
     ],
     hdrs = [
         "planning_component.h",
-        "navi_planning.h",
         "on_lane_planning.h",
         "planning_base.h",
         "integration_tests/planning_test_base.h",

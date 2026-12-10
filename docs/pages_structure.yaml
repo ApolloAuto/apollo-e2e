@@ -6,7 +6,9 @@ pages:
       - title: 历史版本文档
   - title: 安装指南
     pages:
-      - title: 安装指南
+      - title: Installation Guide
+      - title: apollo-e2e 安装方式
+        path: docs/安装指南/源码安装方式.md
   - title: 应用实践
     pages:
       - title: 开发调试教程
@@ -79,6 +81,9 @@ pages:
           - title: 开发工具使用实践
             pages:
               - title: 使用gdb工具调试
+          - title: CARLA联合仿真
+            pages:
+              - title: 安装
       - title: 车辆集成教程
         pages:
           - title: 上车使用教程概览

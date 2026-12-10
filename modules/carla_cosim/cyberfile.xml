@@ -1,0 +1,26 @@
+<package format="2">
+  <!-- deb package names allow only lowercase alphanumerics and '-+.', so the
+       package name cannot carry the directory's underscore. -->
+  <name>carla-cosim</name>
+  <version>local</version>
+  <description>
+    CARLA C++ co-simulation bridge and Compass integration.
+  </description>
+
+  <maintainer email="apollo-support@baidu.com">Apollo</maintainer>
+  <license>Apache License 2.0</license>
+  <url type="website">https://www.apollo.auto/</url>
+  <url type="repository">https://github.com/ApolloAuto/apollo</url>
+
+  <type>module</type>
+  <src_path>//modules/carla_cosim</src_path>
+  <builder>bazel</builder>
+
+  <depend type="binary" repo_name="cyber">cyber</depend>
+  <depend type="binary" repo_name="common-msgs" lib_names="common-msgs">common-msgs</depend>
+  <depend type="binary" repo_name="carla_client">3rd-carla-client-dev</depend>
+  <!-- The launch helper installs the GPU Compass runtime separately. The bridge
+       links only its existing carla_frame_proto target in BUILD. -->
+  <depend lib_names="protobuf" repo_name="com_google_protobuf">3rd-protobuf</depend>
+  <depend>bazel-extend-tools</depend>
+</package>

@@ -1,0 +1,26 @@
+# 传感器模式。发布相机、追车相机、原始雷达、定位、底盘和 TF。
+# 使用墙钟时间，接收 /apollo/control，适合外部 Apollo Control。
+base_config_file: "modules/carla_cosim/conf/common.pb.txt"
+mode: "sensor"
+execution: STREAM
+driver: APOLLO
+publish_localization: true         # /apollo/localization/pose
+publish_chassis: true              # /apollo/canbus/chassis
+publish_tf: true                   # /tf
+publish_cameras: true              # 各相机通道名见 rig_nuscenes.pb.txt
+# 默认发布整个相机组。只要前、后视时，取消下面两行注释。
+# enabled_cameras: "camera_front"
+# enabled_cameras: "camera_rear"
+dreamview_hd: false                # /carla/dreamview/front/image
+publish_chase_camera: true         # /apollo/sensor/camera/chase/image
+publish_raw_lidar: true            # /apollo/sensor/lidar/carla/PointCloud2
+publish_compass: false             # /carla/compass/planning_frame
+publish_traversable_cloud: false   # /apollo/sensor/lidar/traversable_cloud_map
+publish_truth: false               # /carla/ground_truth/obstacles（评估）
+publish_perception: false          # /apollo/perception/obstacles（供预测、规划）
+publish_traffic_lights: false      # /apollo/perception/traffic_light
+relay_planning_command: false      # /apollo/planning/command → /apollo/routing_response
+request_routing: false             # /apollo/external_command/lane_follow 服务
+publish_clock: false               # /clock
+subscribe_control: true            # /apollo/control
+subscribe_planning: false          # /carla/compass/drive_trajectory

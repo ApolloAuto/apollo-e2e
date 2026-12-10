@@ -1,5 +1,8 @@
 # Apollo 研发工具 - buildtool
 
+> 本文保留 Apollo 上游 `buildtool` 的通用说明，示例中的版本号可能落后。
+> `apollo-e2e` 的编译流程以 [apollo-e2e 安装方式](../../安装指南/源码安装方式.md) 为准。
+
 ## 综述
 
 Apollo buildtool是一个命令行工具，提供编译、测试、安装或运行 Apollo 模块等功能。基于 buildtool ，不仅可以方便地安装Apollo 中各个模块的二进制包，还可以对这些源代码进行二次开发、编译和测试，而不需要下载整个 Apollo。 buildtool 可以让开发者只关注需要开发的模块，提高整体开发效率。

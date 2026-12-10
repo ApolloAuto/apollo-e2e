@@ -1,0 +1,8 @@
+# JPEG to BGR config for left_rear camera
+output_channel: "/apollo/sensor/camera/left_rear/image"
+image_pool_size: 10
+width: 0
+height: 0
+save_images: false
+save_path: "/apollo_workspace/jpeg_images/left_rear/"
+save_interval: 30

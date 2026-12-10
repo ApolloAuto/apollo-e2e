@@ -17,6 +17,7 @@
 #include "modules/dreamview/backend/common/map_service/map_service.h"
 
 #include <algorithm>
+#include <cmath>
 #include <fstream>
 #include <utility>
 
@@ -601,7 +602,7 @@ bool MapService::CreatePathsFromRouting(const RoutingResponse &routing,
 
 bool MapService::AddPathFromPassageRegion(
     const routing::Passage &passage_region, std::vector<Path> *paths) const {
-  if (!MapReady()) {
+  if (!MapReady() || passage_region.segment().empty()) {
     return false;
   }
   boost::shared_lock<boost::shared_mutex> reader_lock(mutex_);
@@ -613,6 +614,15 @@ bool MapService::AddPathFromPassageRegion(
       AERROR << "Failed to find lane: " << segment.id();
       return false;
     }
+    const double lane_length =
+        std::max(lane_ptr->total_length(), lane_ptr->lane().length());
+    if (!std::isfinite(segment.start_s()) ||
+        !std::isfinite(segment.end_s()) || segment.start_s() < 0.0 ||
+        segment.start_s() > segment.end_s() ||
+        segment.end_s() > lane_length + 1e-6) {
+      AERROR << "Invalid lane range: " << segment.DebugString();
+      return false;
+    }
     if (segment.start_s() >= segment.end_s()) {
       continue;
     }
@@ -621,8 +631,9 @@ bool MapService::AddPathFromPassageRegion(
     path_points.insert(path_points.end(), points.begin(), points.end());
   }
 
+  MapPathPoint::RemoveDuplicates(&path_points);
   if (path_points.size() < 2) {
-    return false;
+    return true;
   }
   paths->emplace_back(Path(std::move(path_points)));
 

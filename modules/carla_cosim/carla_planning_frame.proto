@@ -1,0 +1,24 @@
+syntax = "proto2";
+
+package apollo.executor;
+
+import "modules/common_msgs/basic_msgs/geometry.proto";
+import "modules/common_msgs/chassis_msgs/chassis.proto";
+import "modules/common_msgs/localization_msgs/localization.proto";
+import "modules/common_msgs/perception_msgs/perception_obstacle.proto";
+import "modules/common_msgs/perception_msgs/traffic_light_detection.proto";
+import "modules/common_msgs/sensor_msgs/pointcloud.proto";
+
+// The bridge publishes these inputs from the same CARLA physics step.
+message CarlaPlanningFrame {
+  optional apollo.localization.LocalizationEstimate localization = 1;
+  optional apollo.canbus.Chassis chassis = 2;
+  optional apollo.perception.PerceptionObstacles obstacles = 3;
+  optional apollo.drivers.PointCloud drivable_surface = 4;
+  optional apollo.perception.TrafficLightDetection traffic_lights = 5;
+  optional double distance_to_destination_m = 6;
+  optional double target_speed_mps = 7;
+  // Rear-axle projection and successive lane stations, in Apollo world ENU.
+  // Navigation intent only; none of these points are road observations.
+  repeated apollo.common.Point2D route_preview = 8;
+}

@@ -1,0 +1,3 @@
+# 旧版 carla_cosim.dag 的默认配置。按用途选择模式时请使用 dag/ 下的对应 DAG。
+base_config_file: "modules/carla_cosim/conf/common.pb.txt"
+mode: "sensor"

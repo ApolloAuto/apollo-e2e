@@ -1,0 +1,84 @@
+# Define all components in DAG streaming for JPEG to BGR conversion.
+# This DAG reads JPEG compressed images from 6 cameras and outputs BGR images.
+
+module_config {
+    module_library : "modules/drivers/camera_jpeg_to_bgr/libcamera_jpeg_to_bgr_component.so"
+
+    # Front camera
+    components {
+      class_name : "JpegToBgrComponent"
+      config {
+        name : "jpeg_to_bgr_front"
+        config_file_path : "modules/drivers/camera_jpeg_to_bgr/conf/jpeg_to_bgr_front.pb.txt"
+        readers {
+          channel: "/apollo/sensor/camera/front/image/compressed"
+          pending_queue_size: 10
+        }
+      }
+    }
+
+    # Right Front camera
+    components {
+      class_name : "JpegToBgrComponent"
+      config {
+        name : "jpeg_to_bgr_right_front"
+        config_file_path : "modules/drivers/camera_jpeg_to_bgr/conf/jpeg_to_bgr_right_front.pb.txt"
+        readers {
+          channel: "/apollo/sensor/camera/right_front/image/compressed"
+          pending_queue_size: 10
+        }
+      }
+    }
+
+    # Left Front camera
+    components {
+      class_name : "JpegToBgrComponent"
+      config {
+        name : "jpeg_to_bgr_left_front"
+        config_file_path : "modules/drivers/camera_jpeg_to_bgr/conf/jpeg_to_bgr_left_front.pb.txt"
+        readers {
+          channel: "/apollo/sensor/camera/left_front/image/compressed"
+          pending_queue_size: 10
+        }
+      }
+    }
+
+    # Rear camera
+    components {
+      class_name : "JpegToBgrComponent"
+      config {
+        name : "jpeg_to_bgr_rear"
+        config_file_path : "modules/drivers/camera_jpeg_to_bgr/conf/jpeg_to_bgr_rear.pb.txt"
+        readers {
+          channel: "/apollo/sensor/camera/rear/image/compressed"
+          pending_queue_size: 10
+        }
+      }
+    }
+
+    # Left Rear camera
+    components {
+      class_name : "JpegToBgrComponent"
+      config {
+        name : "jpeg_to_bgr_left_rear"
+        config_file_path : "modules/drivers/camera_jpeg_to_bgr/conf/jpeg_to_bgr_left_rear.pb.txt"
+        readers {
+          channel: "/apollo/sensor/camera/left_rear/image/compressed"
+          pending_queue_size: 10
+        }
+      }
+    }
+
+    # Right Rear camera
+    components {
+      class_name : "JpegToBgrComponent"
+      config {
+        name : "jpeg_to_bgr_right_rear"
+        config_file_path : "modules/drivers/camera_jpeg_to_bgr/conf/jpeg_to_bgr_right_rear.pb.txt"
+        readers {
+          channel: "/apollo/sensor/camera/right_rear/image/compressed"
+          pending_queue_size: 10
+        }
+      }
+    }
+}
