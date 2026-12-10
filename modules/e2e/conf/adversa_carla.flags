@@ -1,0 +1,2 @@
+--flagfile=/apollo/modules/perception/data/flag/perception_common.flag
+--map_dir=/apollo/modules/map/data/carla_town10hd
