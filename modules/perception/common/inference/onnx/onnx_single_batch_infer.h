@@ -57,6 +57,7 @@ class SingleBatchInference : public Inference {
 
   bool Init(const std::map<std::string, std::vector<int>> &shapes) override;
   void Infer() override;
+  bool Synchronize() override;
   base::BlobPtr<float> get_blob(const std::string &name) override;
 
  private:
@@ -83,14 +84,23 @@ class SingleBatchInference : public Inference {
   std::mutex mutex_;
   int bindingIndex_ = 0;
 
-  nvinfer1::ICudaEngine *engine_;
-  nvinfer1::IExecutionContext *context_;
+  nvinfer1::ICudaEngine *engine_ = nullptr;
+  nvinfer1::IExecutionContext *context_ = nullptr;
+  // deserializeCudaEngine requires the runtime to outlive the engine.
+  nvinfer1::IRuntime *runtime_ = nullptr;
   nvinfer1::IBuilder *builder_ = nullptr;
   nvinfer1::IBuilderConfig *builder_config_ = nullptr;
   nvinfer1::INetworkDefinition *network_ = nullptr;
 
   std::vector<void *> buffers_;
   cudaStream_t stream_ = 0;
+#if GPU_PLATFORM == NVIDIA
+  cudaGraph_t cuda_graph_ = nullptr;
+  cudaGraphExec_t cuda_graph_exec_ = nullptr;
+#endif
+  bool cuda_graph_enabled_ = false;
+  bool cuda_graph_captured_ = false;
+  bool cuda_graph_warmup_done_ = false;
   int workspaceSize_ = 1;
 
   int num_classes_;

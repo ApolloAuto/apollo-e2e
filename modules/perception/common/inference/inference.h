@@ -48,6 +48,10 @@ class Inference {
 
   virtual void Infer() = 0;
 
+  // Wait for asynchronous backend work before a caller reads output blobs.
+  // Synchronous backends can keep the default implementation.
+  virtual bool Synchronize() { return true; }
+
   virtual base::BlobPtr<float> get_blob(const std::string &name) = 0;
 
   void set_max_batch_size(const int &batch_size);
