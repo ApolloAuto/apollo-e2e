@@ -1,0 +1,8 @@
+info {
+  name: "minimal"
+  framework: Onnx
+  proto_file { file: "minimal.onnx" }
+  weight_file { file: "minimal.onnx" }
+  inputs { name: "ego_speed" shape: 1 shape: 1 shape: 1 }
+  outputs { name: "ego_waypoints" shape: 1 shape: 2 shape: 2 }
+}

@@ -1,0 +1,19 @@
+<package format="2">
+  <name>e2e-model-minimal</name>
+  <version>local</version>
+  <description>
+    The single-input single-output ONNX model used by the e2e minimal example
+    planner.
+  </description>
+
+  <maintainer email="apollo-support@baidu.com">Apollo</maintainer>
+  <license>Apache License 2.0</license>
+  <url type="website">https://www.apollo.auto/</url>
+  <url type="repository">https://github.com/ApolloAuto/apollo</url>
+  <url type="bugtracker">https://github.com/ApolloAuto/apollo/issues</url>
+
+  <type>module</type>
+  <src_path url="https://github.com/ApolloAuto/apollo">//modules/e2e/planners/minimal/model</src_path>
+  <depend>bazel-extend-tools</depend>
+
+</package>
