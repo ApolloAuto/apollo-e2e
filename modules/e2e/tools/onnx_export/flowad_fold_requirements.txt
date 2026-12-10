@@ -1,0 +1,12 @@
+# Python deps for modules/e2e/tools/onnx_export/flowad_fold_ifs.py (not part of the runtime
+# build). onnx is enough for --conds; onnxruntime is only needed to re-derive
+# the branch decisions with --dump-conds.
+#
+#   pip3 install --target /tmp/onnxpkg -r modules/e2e/tools/onnx_export/flowad_fold_requirements.txt
+#   PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python PYTHONPATH=/tmp/onnxpkg \
+#     python3 modules/e2e/tools/onnx_export/flowad_fold_ifs.py --onnx flowad_stage2.onnx \
+#       --conds flowad_stage2_conds.json --out flowad_stage2_trt.onnx
+onnx>=1.16,<1.18
+numpy<2
+protobuf<5
+onnxruntime>=1.17
