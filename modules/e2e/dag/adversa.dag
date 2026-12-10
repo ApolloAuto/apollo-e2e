@@ -1,0 +1,11 @@
+module_config {
+    module_library : "modules/e2e/libe2e_component.so"
+    components {
+      class_name : "E2EComponent"
+      config {
+        name : "AdversaE2EComponent"
+        config_file_path : "modules/e2e/conf/adversa_config.pb.txt"
+        flag_file_path:  "modules/perception/data/flag/perception_common.flag"
+      }
+    }
+}

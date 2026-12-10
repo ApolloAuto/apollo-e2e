@@ -1,0 +1,10 @@
+module_config {
+    module_library : "modules/e2e/libbrake_limiter_component.so"
+    components {
+      class_name : "BrakeLimiterComponent"
+      config {
+        name : "BrakeLimiterComponent"
+        readers { channel: "/apollo/control" }
+      }
+    }
+}
