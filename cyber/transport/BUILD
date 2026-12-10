@@ -64,6 +64,7 @@ apollo_cc_library(
         "rtps/underlay_message.h",
         "rtps/underlay_message_type.h",
         "shm/arena_address_allocator.h",
+        "shm/arena_type_check.h",
         "shm/block.h",
         "shm/condition_notifier.h",
         "shm/multicast_notifier.h",
@@ -209,6 +210,38 @@ apollo_cc_test(
         "//cyber",
         "//cyber/proto:unit_test_cc_proto",
         "@com_google_googletest//:gtest",
+    ],
+)
+
+apollo_cc_test(
+    name = "block_test",
+    size = "small",
+    srcs = ["shm/block_test.cc"],
+    deps = [
+        ":cyber_transport",
+        "@com_google_googletest//:gtest_main",
+    ],
+)
+
+apollo_cc_test(
+    name = "shm_loan_sender_test",
+    size = "small",
+    srcs = ["shm/shm_loan_sender_test.cc"],
+    deps = [
+        ":cyber_transport",
+        "@com_google_googletest//:gtest_main",
+    ],
+)
+
+apollo_cc_test(
+    name = "arena_type_check_test",
+    size = "small",
+    srcs = ["shm/arena_type_check_test.cc"],
+    deps = [
+        ":cyber_transport",
+        "//cyber/proto:clock_cc_proto",
+        "//cyber/proto:unit_test_cc_proto",
+        "@com_google_googletest//:gtest_main",
     ],
 )
 

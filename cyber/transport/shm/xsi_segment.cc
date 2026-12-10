@@ -30,7 +30,8 @@ namespace cyber {
 namespace transport {
 
 XsiSegment::XsiSegment(uint64_t channel_id) : Segment(channel_id) {
-  key_ = static_cast<key_t>(channel_id);
+  // layout 2 salt: Block carries holder pids and a publish sequence.
+  key_ = static_cast<key_t>(static_cast<uint32_t>(channel_id) ^ 0xC0DE0002u);
 }
 
 XsiSegment::~XsiSegment() { Destroy(); }

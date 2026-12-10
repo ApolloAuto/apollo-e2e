@@ -44,6 +44,7 @@ apollo_cc_library(
         "//cyber/io:cyber_io",
         "//cyber/logger:cyber_logger",
         "//cyber/message:cyber_message",
+        "//cyber/metrics:cyber_metrics",
         "//cyber/node:cyber_node",
         "//cyber/parameter:cyber_parameter",
         "//cyber/plugin_manager:cyber_plugin_manager",

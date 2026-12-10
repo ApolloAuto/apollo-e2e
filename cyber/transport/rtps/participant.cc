@@ -25,16 +25,19 @@ auto Participant::CreateSubscriber(const std::string& channel_name,
                                    const proto::QosProfile& qos,
                                    const rtps::subsciber_callback& callback)
     -> std::shared_ptr<transport::Subscriber> {
-  if (!participant_) {
-    AWARN << "DDSParticipant already released when the subscriber created, "
+  std::lock_guard<std::mutex> lock(subscriber_mutex_);
+  if (shutdown_.load() || !participant_) {
+    AWARN << "DDSParticipant unavailable when the subscriber is created, "
              "channel:"
           << channel_name;
     return nullptr;
   }
   auto subscriber_ptr = std::make_shared<transport::Subscriber>(
       channel_name, qos, participant_, callback);
-  RETURN_VAL_IF(!subscriber_ptr->Init(), nullptr);
-  std::lock_guard<std::mutex> lock(subscriber_mutex_);
+  if (!subscriber_ptr->Init()) {
+    subscriber_ptr->Shutdown();
+    return nullptr;
+  }
   subscriber_map_.emplace(channel_name, subscriber_ptr);
   return subscriber_ptr;
 }
@@ -49,7 +52,7 @@ Participant::Participant(
       type_support_(new UnderlayMessageType()),
       participant_(nullptr) {}
 
-Participant::~Participant() {}
+Participant::~Participant() { Shutdown(); }
 
 bool Participant::Init() {
   return CreateParticipant(name_, send_port_, listener_);
@@ -60,19 +63,46 @@ void Participant::Shutdown() {
     return;
   }
 
-  publisher_map_.clear();
-  subscriber_map_.clear();
-  if (listener_ != nullptr) {
-    delete listener_;
-    listener_ = nullptr;
+  PublisherPtrMap publishers;
+  SubscriberPtrMap subscribers;
+  {
+    std::scoped_lock lock(publisher_mutex_, subscriber_mutex_);
+    publishers.swap(publisher_map_);
+    subscribers.swap(subscriber_map_);
   }
+  // Endpoint handles can outlive the participant, so stop them explicitly.
+  // In particular, don't hold the map locks while waiting for DDS callbacks.
+  for (const auto& entry : subscribers) {
+    entry.second->Shutdown();
+  }
+  for (const auto& entry : publishers) {
+    entry.second->Shutdown();
+  }
+
+  if (participant_ != nullptr) {
+    const bool detached =
+        listener_ == nullptr ||
+        participant_->set_listener(nullptr) == ReturnCode_t::RETCODE_OK;
+    auto* factory =
+        eprosima::fastdds::dds::DomainParticipantFactory::get_instance();
+    if (factory->delete_participant(participant_) != ReturnCode_t::RETCODE_OK) {
+      AERROR << "Failed to delete DDS participant " << name_;
+      if (!detached) {
+        return;  // DDS may still be using the listener.
+      }
+    }
+    participant_ = nullptr;
+  }
+  delete listener_;
+  listener_ = nullptr;
 }
 
 auto Participant::CreatePublisher(const std::string& channel_name,
                                   const proto::QosProfile& qos)
     -> std::shared_ptr<transport::Publisher> {
-  if (!participant_) {
-    AWARN << "DDSParticipant already released when the publisher created, "
+  std::lock_guard<std::mutex> lock(publisher_mutex_);
+  if (shutdown_.load() || !participant_) {
+    AWARN << "DDSParticipant unavailable when the publisher is created, "
              "channel:"
           << channel_name;
     return nullptr;
@@ -81,7 +111,6 @@ auto Participant::CreatePublisher(const std::string& channel_name,
       std::make_shared<transport::Publisher>(channel_name, qos, participant_);
 
   RETURN_VAL_IF(!publisher_ptr->Init(), nullptr);
-  std::lock_guard<std::mutex> lock(publisher_mutex_);
   publisher_map_.emplace(channel_name, publisher_ptr);
   return publisher_ptr;
 }
@@ -113,9 +142,16 @@ bool Participant::CreateParticipant(
   auto part_attr_conf = std::make_shared<proto::RtpsParticipantAttr>();
   auto& global_conf = common::GlobalData::Instance()->Config();
 
-  if (!global_conf.has_transport_conf() ||
-      !global_conf.transport_conf().has_participant_attr()) {
-    AERROR << "No rtps participant attr conf.";
+  if (!global_conf.has_transport_conf()) {
+    AERROR << "Missing cyber transport_conf. RTPS participant is disabled. "
+              "Same-host traffic stays on shared memory.";
+    return false;
+  }
+  if (!global_conf.transport_conf().has_participant_attr()) {
+    AERROR << "Missing transport_conf.participant_attr "
+              "(lease_duration, announcement_period, domain_id_gain, "
+              "port_base). RTPS participant is disabled. Same-host traffic "
+              "stays on shared memory.";
     return false;
   }
 

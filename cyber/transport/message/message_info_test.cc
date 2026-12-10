@@ -54,6 +54,7 @@ TEST(MessageInfoTest, test) {
 
   std::string msgStr, msgStr2;
   EXPECT_TRUE(msgInfo.SerializeTo(&msgStr));
+  EXPECT_EQ(MessageInfo::kSize, msgStr.size());
   msgStr2.resize(msgStr.size());
 
   EXPECT_FALSE(msgInfo.SerializeTo(const_cast<char*>(msgStr2.data()), 2));
@@ -68,6 +69,26 @@ TEST(MessageInfoTest, test) {
   EXPECT_TRUE(msgInfo4.DeserializeFrom(msgStr2.data(), msgStr2.size()));
 
   EXPECT_EQ(msgInfo3, msgInfo4);
+}
+
+TEST(MessageInfoTest, send_time_survives_copy) {
+  MessageInfo empty;
+  EXPECT_EQ(0, empty.send_time());
+
+  MessageInfo info;
+  info.set_send_time(1234567890123ULL);
+  MessageInfo copied(info);
+  EXPECT_EQ(1234567890123ULL, copied.send_time());
+  MessageInfo assigned;
+  assigned = info;
+  EXPECT_EQ(1234567890123ULL, assigned.send_time());
+
+  // The shm path serializes into a fixed kSize buffer.
+  std::string bytes(MessageInfo::kSize, '\0');
+  ASSERT_TRUE(info.SerializeTo(&bytes[0], bytes.size()));
+  MessageInfo parsed;
+  ASSERT_TRUE(parsed.DeserializeFrom(bytes.data(), bytes.size()));
+  EXPECT_EQ(1234567890123ULL, parsed.send_time());
 }
 
 }  // namespace transport

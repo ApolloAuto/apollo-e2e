@@ -30,7 +30,9 @@
 #include "cyber/common/global_data.h"
 #include "cyber/common/log.h"
 #include "cyber/common/types.h"
+#include "cyber/message/message_traits.h"
 #include "cyber/task/task.h"
+#include "cyber/time/time.h"
 #include "cyber/transport/dispatcher/rtps_dispatcher.h"
 #include "cyber/transport/message/history.h"
 #include "cyber/transport/rtps/participant.h"
@@ -74,7 +76,12 @@ class HybridTransmitter : public Transmitter<M> {
 
   bool AcquireMessage(std::shared_ptr<M>& msg);
 
+  bool IsLoanSupported() const override;
+  bool Loan(std::size_t size, LoanedMessage<M>* loaned_msg) override;
+  bool Publish(LoanedMessage<M>&& loaned_msg) override;
+
  private:
+  bool HasActiveReceiversOnly(OptionalMode mode) const;
   void InitMode();
   void ObtainConfig();
   void InitHistory();
@@ -186,6 +193,87 @@ bool HybridTransmitter<M>::AcquireMessage(std::shared_ptr<M>& msg) {
 }
 
 template <typename M>
+bool HybridTransmitter<M>::HasActiveReceiversOnly(OptionalMode mode) const {
+  bool has_target = false;
+  for (const auto& item : receivers_) {
+    if (item.second.empty()) {
+      continue;
+    }
+    if (item.first != mode) {
+      return false;
+    }
+    has_target = true;
+  }
+  return has_target;
+}
+
+template <typename M>
+bool HybridTransmitter<M>::IsLoanSupported() const {
+  auto it = transmitters_.find(OptionalMode::SHM);
+  return it != transmitters_.end() && it->second != nullptr &&
+         it->second->IsLoanSupported();
+}
+
+template <typename M>
+bool HybridTransmitter<M>::Loan(std::size_t size, LoanedMessage<M>* loaned_msg) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  auto it = transmitters_.find(OptionalMode::SHM);
+  if (it == transmitters_.end() || it->second == nullptr) {
+    return false;
+  }
+  return it->second->Loan(size, loaned_msg);
+}
+
+template <typename M>
+bool HybridTransmitter<M>::Publish(LoanedMessage<M>&& loaned_msg) {
+  std::lock_guard<std::mutex> lock(mutex_);
+  auto it = transmitters_.find(OptionalMode::SHM);
+  if (it == transmitters_.end() || it->second == nullptr) {
+    return false;
+  }
+
+  bool forward = false;
+  for (const auto& item : receivers_) {
+    if (item.first != OptionalMode::SHM && !item.second.empty()) {
+      forward = true;
+      break;
+    }
+  }
+  std::shared_ptr<M> typed;
+  if (forward && loaned_msg.valid()) {
+    typed = std::make_shared<M>();
+    if (!message::ParseFromArray(loaned_msg.data(),
+                                 static_cast<int>(loaned_msg.size()),
+                                 typed.get())) {
+      AERROR << "parse loaned message for non-shm readers failed.";
+      return false;
+    }
+  }
+
+  // Shm readers connect to this transmitter's id, so the shm block must carry
+  // it as sender_id; the forwarded copy shares the same seq and send time.
+  MessageInfo msg_info;
+  msg_info.set_sender_id(this->id_);
+  msg_info.set_seq_num(this->NextSeqNum());
+  msg_info.set_send_time(Time::Now().ToNanosecond());
+  if (!it->second->Publish(std::move(loaned_msg), msg_info)) {
+    return false;
+  }
+  if (!forward) {
+    return true;
+  }
+
+  bool delivered = true;
+  for (auto& item : transmitters_) {
+    if (item.first == OptionalMode::SHM || receivers_[item.first].empty()) {
+      continue;
+    }
+    delivered = item.second->Transmit(typed, msg_info) && delivered;
+  }
+  return delivered;
+}
+
+template <typename M>
 void HybridTransmitter<M>::InitMode() {
   mode_ = std::make_shared<proto::CommunicationMode>();
   mapping_table_[SAME_PROC] = mode_->same_proc();
@@ -196,17 +284,24 @@ void HybridTransmitter<M>::InitMode() {
 template <typename M>
 void HybridTransmitter<M>::ObtainConfig() {
   auto& global_conf = common::GlobalData::Instance()->Config();
-  if (!global_conf.has_transport_conf()) {
-    return;
+  if (global_conf.has_transport_conf() &&
+      global_conf.transport_conf().has_communication_mode()) {
+    mode_->CopyFrom(global_conf.transport_conf().communication_mode());
+    mapping_table_[SAME_PROC] = mode_->same_proc();
+    mapping_table_[DIFF_PROC] = mode_->diff_proc();
+    mapping_table_[DIFF_HOST] = mode_->diff_host();
   }
-  if (!global_conf.transport_conf().has_communication_mode()) {
-    return;
+  const bool rtps_disabled =
+      !global_conf.has_transport_conf() ||
+      !global_conf.transport_conf().has_participant_attr();
+  if (rtps_disabled) {
+    if (mapping_table_[DIFF_HOST] == OptionalMode::RTPS) {
+      mapping_table_[DIFF_HOST] = OptionalMode::SHM;
+    }
+    if (mapping_table_[DIFF_PROC] == OptionalMode::RTPS) {
+      mapping_table_[DIFF_PROC] = OptionalMode::SHM;
+    }
   }
-  mode_->CopyFrom(global_conf.transport_conf().communication_mode());
-
-  mapping_table_[SAME_PROC] = mode_->same_proc();
-  mapping_table_[DIFF_PROC] = mode_->diff_proc();
-  mapping_table_[DIFF_HOST] = mode_->diff_host();
 }
 
 template <typename M>

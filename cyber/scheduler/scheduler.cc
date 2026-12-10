@@ -24,6 +24,7 @@
 #include "cyber/common/file.h"
 #include "cyber/common/global_data.h"
 #include "cyber/common/util.h"
+#include "cyber/metrics/metrics.h"
 #include "cyber/data/data_visitor.h"
 #include "cyber/scheduler/processor.h"
 #include "cyber/scheduler/processor_context.h"
@@ -52,6 +53,7 @@ bool Scheduler::CreateTask(std::function<void()>&& func,
   auto cr = std::make_shared<CRoutine>(func);
   cr->set_id(task_id);
   cr->set_name(name);
+  cr->set_scheduling_metric(metrics::Registry::Instance().RegisterTask(name));
   AINFO << "create croutine: " << name;
 
   if (!DispatchTask(cr)) {

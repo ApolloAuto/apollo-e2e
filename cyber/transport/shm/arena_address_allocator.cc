@@ -17,8 +17,14 @@
 
 #include <sys/ipc.h>
 #include <sys/shm.h>
+
+#include <cerrno>
 #include <algorithm>
+#include <chrono>
 #include <string>
+#include <thread>
+
+#include "cyber/common/log.h"
 
 #include "cyber/base/pthread_rw_lock.h"
 #include "cyber/base/rw_lock_guard.h"
@@ -26,6 +32,20 @@
 namespace apollo {
 namespace cyber {
 namespace transport {
+
+namespace {
+
+void* MapArenaShm(int shmid, void* preferred) {
+  void* address = shmat(shmid, preferred, 0);
+  if (address == reinterpret_cast<void*>(-1) && preferred != nullptr) {
+    AWARN << "shmat at " << preferred << " failed, errno=" << errno
+          << ", retry with a system-chosen address";
+    address = shmat(shmid, nullptr, 0);
+  }
+  return address;
+}
+
+}  // namespace
 
 ArenaAddressAllocator::ArenaAddressAllocator()
     : meta_shm_key_(
@@ -77,9 +97,8 @@ bool ArenaAddressAllocator::Open(uint64_t key, void* base_address,
     // open failed
     return false;
   }
-  *shm_address = shmat(shmid, base_address, 0);
+  *shm_address = MapArenaShm(shmid, base_address);
   if (*shm_address == reinterpret_cast<void*>(-1)) {
-    // shmat failed
     return false;
   }
   return true;
@@ -92,18 +111,15 @@ bool ArenaAddressAllocator::OpenOrCreate(uint64_t key, uint64_t size,
       shmget(static_cast<key_t>(key), size, 0644 | IPC_CREAT | IPC_EXCL);
 
   if (shmid == -1) {
-    if (errno == EINVAL) {
-      // TODO(all): recreate larger shm
-    } else if (errno == EEXIST) {
+    if (errno == EEXIST) {
       *is_created = false;
       return Open(key, base_address, shm_address);
-    } else {
-      return false;
     }
+    AERROR << "arena address shmget failed, key=" << key << " errno=" << errno;
+    return false;
   }
-  *shm_address = shmat(shmid, base_address, 0);
+  *shm_address = MapArenaShm(shmid, base_address);
   if (*shm_address == reinterpret_cast<void*>(-1)) {
-    // shmat failed
     return false;
   }
   *is_created = true;
@@ -434,6 +450,9 @@ void* ArenaAddressAllocator::Allocate(uint64_t key) {
 }
 
 void ArenaAddressAllocator::Deallocate(uint64_t key) {
+  if (meta_ == nullptr) {
+    return;
+  }
   bool idle_status = false;
   bool occupied_status = true;
   while (!meta_->struct_.occupied_.compare_exchange_strong(

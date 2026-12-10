@@ -39,3 +39,7 @@ Apollo Cyber RT，以满足自动驾驶解决方案的要求。
 @subpage md_cyber_2docs_2cyber\_\_terms "Apollo Cyber RT 术语"
 
 @subpage md_cyber_2docs_2cyber\_\_scheduler\_\_cn "Apollo Cyber RT 调度策略"
+
+@subpage md_cyber_2docs_2cyber\_\_runtime\_\_metrics\_\_cn "Apollo Cyber RT 运行时指标"
+
+@subpage md_cyber_2docs_2cyber\_\_scheduler\_\_tuning\_\_cn "Apollo Cyber RT 调度与亲和性调优记录"

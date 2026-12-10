@@ -16,6 +16,10 @@
 
 #include "cyber/transport/shm/block.h"
 
+#include <errno.h>
+#include <signal.h>
+#include <unistd.h>
+
 #include "cyber/common/log.h"
 
 namespace apollo {
@@ -26,51 +30,149 @@ const int32_t Block::kRWLockFree = 0;
 const int32_t Block::kWriteExclusive = -1;
 const int32_t Block::kMaxTryLockTimes = 5;
 
-Block::Block() : msg_size_(0), msg_info_size_(0) {}
+namespace {
 
-Block::~Block() {}
+void AbandonWriteClaim(std::atomic<int32_t>* owner, int32_t me) {
+  owner->compare_exchange_strong(me, 0, std::memory_order_acq_rel,
+                                 std::memory_order_relaxed);
+}
 
-bool Block::TryLockForWrite() {
-  int32_t rw_lock_free = kRWLockFree;
-  if (!lock_num_.compare_exchange_weak(rw_lock_free, kWriteExclusive,
-                                       std::memory_order_acq_rel,
-                                       std::memory_order_relaxed)) {
-    ADEBUG << "lock num: " << lock_num_.load();
+}  // namespace
+
+bool ShmBlockLock::ProcessAlive(int32_t pid) {
+  if (pid <= 0) {
+    return false;
+  }
+  if (pid == static_cast<int32_t>(getpid())) {
+    return true;
+  }
+  if (kill(pid, 0) == 0) {
+    return true;
+  }
+  // Exists, but this process may not signal it.
+  return errno == EPERM;
+}
+
+void ShmBlockLock::ReclaimDeadReaders() {
+  for (int i = 0; i < kMaxReaderSlots; ++i) {
+    int32_t pid = reader_pids_[i].load(std::memory_order_acquire);
+    if (pid == 0 || ProcessAlive(pid)) {
+      continue;
+    }
+    if (reader_pids_[i].compare_exchange_strong(pid, 0, std::memory_order_acq_rel,
+                                               std::memory_order_relaxed)) {
+      AWARN << "reclaimed shm read lock held by dead pid " << pid;
+    }
+  }
+}
+
+void ShmBlockLock::Reset() {
+  write_owner_pid_.store(0, std::memory_order_relaxed);
+  publish_seq_.store(0, std::memory_order_relaxed);
+  for (int i = 0; i < kMaxReaderSlots; ++i) {
+    reader_pids_[i].store(0, std::memory_order_relaxed);
+  }
+}
+
+uint64_t ShmBlockLock::BumpPublishSeq() {
+  return publish_seq_.fetch_add(1, std::memory_order_acq_rel) + 1;
+}
+
+bool ShmBlockLock::TryLockForWrite() {
+  ReclaimDeadReaders();
+  const int32_t me = static_cast<int32_t>(getpid());
+  int32_t owner = write_owner_pid_.load(std::memory_order_acquire);
+  if (owner != 0 && owner != me && ProcessAlive(owner)) {
+    return false;
+  }
+  if (owner != 0 && owner != me) {
+    if (!write_owner_pid_.compare_exchange_strong(
+            owner, 0, std::memory_order_acq_rel, std::memory_order_relaxed)) {
+      return false;
+    }
+    AWARN << "reclaimed shm write lock held by dead pid " << owner;
+  }
+
+  int32_t unlocked = 0;
+  if (!write_owner_pid_.compare_exchange_strong(
+          unlocked, me, std::memory_order_acq_rel, std::memory_order_relaxed)) {
+    return false;
+  }
+
+  for (int i = 0; i < kMaxReaderSlots; ++i) {
+    int32_t pid = reader_pids_[i].load(std::memory_order_acquire);
+    if (pid == 0) {
+      continue;
+    }
+    if (!ProcessAlive(pid)) {
+      reader_pids_[i].compare_exchange_strong(pid, 0, std::memory_order_acq_rel,
+                                              std::memory_order_relaxed);
+      continue;
+    }
+    AbandonWriteClaim(&write_owner_pid_, me);
     return false;
   }
   return true;
 }
 
-bool Block::TryLockForRead() {
-  int32_t lock_num = lock_num_.load();
-  if (lock_num < kRWLockFree) {
-    AINFO << "block is being written.";
-    return false;
-  }
-
-  int32_t try_times = 0;
-  while (!lock_num_.compare_exchange_weak(lock_num, lock_num + 1,
-                                          std::memory_order_acq_rel,
-                                          std::memory_order_relaxed)) {
-    ++try_times;
-    if (try_times == kMaxTryLockTimes) {
-      AINFO << "fail to add read lock num, curr num: " << lock_num;
+bool ShmBlockLock::TryLockForRead() {
+  ReclaimDeadReaders();
+  int32_t owner = write_owner_pid_.load(std::memory_order_acquire);
+  if (owner != 0) {
+    if (ProcessAlive(owner)) {
+      ADEBUG << "block is being written by pid " << owner;
       return false;
     }
-
-    lock_num = lock_num_.load();
-    if (lock_num < kRWLockFree) {
+    if (!write_owner_pid_.compare_exchange_strong(
+            owner, 0, std::memory_order_acq_rel, std::memory_order_relaxed)) {
       AINFO << "block is being written.";
       return false;
     }
+    AWARN << "reclaimed shm write lock held by dead pid " << owner;
   }
 
-  return true;
+  const int32_t me = static_cast<int32_t>(getpid());
+  for (int i = 0; i < kMaxReaderSlots; ++i) {
+    int32_t empty = 0;
+    if (!reader_pids_[i].compare_exchange_strong(
+            empty, me, std::memory_order_acq_rel, std::memory_order_relaxed)) {
+      continue;
+    }
+    owner = write_owner_pid_.load(std::memory_order_acquire);
+    if (owner != 0 && ProcessAlive(owner)) {
+      int32_t slot = me;
+      reader_pids_[i].compare_exchange_strong(slot, 0, std::memory_order_acq_rel,
+                                              std::memory_order_relaxed);
+      AINFO << "block is being written.";
+      return false;
+    }
+    return true;
+  }
+  AINFO << "shm block reader slots are full";
+  return false;
 }
 
-void Block::ReleaseWriteLock() { lock_num_.fetch_add(1); }
+void ShmBlockLock::ReleaseWriteLock() {
+  int32_t me = static_cast<int32_t>(getpid());
+  write_owner_pid_.compare_exchange_strong(me, 0, std::memory_order_acq_rel,
+                                           std::memory_order_relaxed);
+}
 
-void Block::ReleaseReadLock() { lock_num_.fetch_sub(1); }
+void ShmBlockLock::ReleaseReadLock() {
+  const int32_t me = static_cast<int32_t>(getpid());
+  for (int i = 0; i < kMaxReaderSlots; ++i) {
+    int32_t pid = me;
+    if (reader_pids_[i].compare_exchange_strong(
+            pid, 0, std::memory_order_acq_rel, std::memory_order_relaxed)) {
+      return;
+    }
+  }
+  AWARN << "shm read unlock found no slot for pid " << me;
+}
+
+Block::Block() : msg_size_(0), msg_info_size_(0) {}
+
+Block::~Block() {}
 
 }  // namespace transport
 }  // namespace cyber

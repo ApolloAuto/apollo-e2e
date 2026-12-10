@@ -22,6 +22,7 @@ apollo_cc_library(
         "//cyber/blocker:cyber_blocker",
         "//cyber/common:cyber_common",
         "//cyber/message:cyber_message",
+        "//cyber/metrics:cyber_metrics",
         "//cyber/proto:run_mode_conf_cc_proto",
         "//cyber/service:cyber_service",
         "//cyber/service_discovery:cyber_service_discovery",

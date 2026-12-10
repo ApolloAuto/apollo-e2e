@@ -65,7 +65,12 @@ bool RecordViewer::Update(RecordMessage* message) {
     }
     auto& msg = msg_buffer_.begin()->second;
     if (channels_.empty() || channels_.count(msg->channel_name) == 1) {
-      *message = *msg;
+      // A copied viewer can still own this buffered entry.
+      if (msg.unique()) {
+        *message = std::move(*msg);
+      } else {
+        *message = *msg;
+      }
       find = true;
     }
     msg_buffer_.erase(msg_buffer_.begin());

@@ -14,6 +14,9 @@ apollo_cc_library(
         "intra_reader.h",
         "intra_writer.h",
     ],
+    deps = [
+        "//cyber/common:cyber_common",
+    ],
 )
 
 apollo_cc_test(

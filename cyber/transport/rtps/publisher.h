@@ -17,6 +17,7 @@
 #define CYBER_TRANSPORT_RTPS_PUBLISHER_H
 
 #include <memory>
+#include <mutex>
 #include <string>
 
 #include "fastdds/dds/domain/DomainParticipant.hpp"
@@ -58,7 +59,8 @@ class Publisher {
 
   std::string channel_name_;
   proto::QosProfile qos_;
-  std::atomic<bool> shutdown_;
+  std::mutex mutex_;
+  bool shutdown_;
 
   eprosima::fastdds::dds::DomainParticipant* participant_;
   eprosima::fastdds::dds::Publisher* publisher_;

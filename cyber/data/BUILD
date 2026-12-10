@@ -16,7 +16,9 @@ apollo_cc_library(
         "fusion/data_fusion.h",
     ],
     deps = [
+        "//cyber/common:cyber_common",
         "//cyber/proto:component_conf_cc_proto",
+        "//cyber/proto:transport_conf_cc_proto",
     ],
 )
 

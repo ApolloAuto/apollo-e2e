@@ -14,7 +14,9 @@
  * limitations under the License.
  *****************************************************************************/
 
+#include <algorithm>
 #include <cstdint>
+#include <cstdlib>
 #include <string>
 #include <utility>
 
@@ -24,6 +26,7 @@
 #include "cyber/transport/qos/qos_filler.h"
 #include "cyber/transport/qos/qos_profile_conf.h"
 #include "cyber/transport/rtps/attributes_filler.h"
+#include "cyber/transport/rtps/participant.h"
 #include "cyber/transport/rtps/underlay_message.h"
 
 namespace apollo {
@@ -156,6 +159,38 @@ TEST(AttributesFillerTest, fill_in_sub_attr_test) {
   qos.set_depth(-1);
   EXPECT_FALSE(filler.FillInSubQos("channel", qos, &sub_qos));
   EXPECT_FALSE(filler.FillInReaderQos("channel", qos, &reader_qos));
+}
+
+TEST(ParticipantTest, ShutdownRemovesParticipantWithLiveEndpointHandles) {
+  const char* domain_env = std::getenv("CYBER_DOMAIN_ID");
+  const auto domain_id = domain_env ? std::stoi(domain_env) : 80;
+  const std::string name = "rtps_shutdown_test";
+  auto* factory =
+      eprosima::fastdds::dds::DomainParticipantFactory::get_instance();
+  auto participant_exists = [&] {
+    const auto participants = factory->lookup_participants(domain_id);
+    return std::any_of(participants.begin(), participants.end(),
+                       [&](const auto* participant) {
+                         return participant->get_qos().name() == name.c_str();
+                       });
+  };
+
+  Participant participant(name, 11511,
+                          new eprosima::fastdds::dds::DomainParticipantListener);
+  ASSERT_TRUE(participant.Init());
+  ASSERT_TRUE(participant_exists());
+  const auto& qos = QosProfileConf::QOS_PROFILE_DEFAULT;
+  auto pub = participant.CreatePublisher("rtps_shutdown_test", qos);
+  auto sub = participant.CreateSubscriber("rtps_shutdown_test", qos);
+  ASSERT_NE(pub, nullptr);
+  ASSERT_NE(sub, nullptr);
+
+  participant.Shutdown();
+  EXPECT_FALSE(participant_exists());
+  EXPECT_FALSE(pub->Write(UnderlayMessage{}));
+  EXPECT_EQ(participant.CreatePublisher("after_shutdown", qos), nullptr);
+  EXPECT_EQ(participant.CreateSubscriber("after_shutdown", qos), nullptr);
+  participant.Shutdown();
 }
 
 TEST(UnderlayMessageTest, underlay_message_test) {

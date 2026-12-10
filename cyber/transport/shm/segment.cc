@@ -62,7 +62,11 @@ bool Segment::AcquireBlockToWrite(std::size_t msg_size,
     return false;
   }
 
-  uint32_t index = GetNextWritableBlockIndex();
+  uint32_t index = 0;
+  if (!GetNextWritableBlockIndex(&index)) {
+    AERROR << "no writable shm block for channel " << channel_id_;
+    return false;
+  }
   writable_block->index = index;
   writable_block->block = &blocks_[index];
   writable_block->buf = block_buf_addrs_[index];
@@ -81,7 +85,11 @@ bool Segment::AcquireArenaBlockToWrite(std::size_t msg_size,
     Remap();
   }
 
-  uint32_t index = GetNextArenaWritableBlockIndex();
+  uint32_t index = 0;
+  if (!GetNextArenaWritableBlockIndex(&index)) {
+    AERROR << "no writable arena shm block for channel " << channel_id_;
+    return false;
+  }
   writable_block->index = index;
   writable_block->block = &arena_blocks_[index];
   writable_block->buf = arena_block_buf_addrs_[index];
@@ -292,26 +300,43 @@ bool Segment::Recreate(const uint64_t& msg_size) {
   return OpenOrCreate();
 }
 
-uint32_t Segment::GetNextWritableBlockIndex() {
+bool Segment::GetNextWritableBlockIndex(uint32_t* index) {
   const auto block_num = conf_.block_num();
-  while (1) {
+  if (index == nullptr || block_num == 0) {
+    return false;
+  }
+  // One pass reclaims blocks whose holder has died. A second pass covers a
+  // block that was busy on the first look and has since been released. Past
+  // that, every block is held by a live process: return instead of spinning.
+  const uint32_t kMaxTries = block_num * 2;
+  for (uint32_t n = 0; n < kMaxTries; ++n) {
     uint32_t try_idx = state_->FetchAddSeq(1) % block_num;
     if (blocks_[try_idx].TryLockForWrite()) {
-      return try_idx;
+      *index = try_idx;
+      return true;
     }
   }
-  return 0;
+  AERROR << "shm blocks are all locked, channel_id=" << channel_id_
+         << " tries=" << kMaxTries;
+  return false;
 }
 
-uint32_t Segment::GetNextArenaWritableBlockIndex() {
+bool Segment::GetNextArenaWritableBlockIndex(uint32_t* index) {
   const auto block_num = ShmConf::ARENA_BLOCK_NUM;
-  while (1) {
+  if (index == nullptr || block_num == 0) {
+    return false;
+  }
+  const uint32_t kMaxTries = block_num * 2;
+  for (uint32_t n = 0; n < kMaxTries; ++n) {
     uint32_t try_idx = state_->FetchAddArenaSeq(1) % block_num;
     if (arena_blocks_[try_idx].TryLockForWrite()) {
-      return try_idx;
+      *index = try_idx;
+      return true;
     }
   }
-  return 0;
+  AERROR << "arena shm blocks are all locked, channel_id=" << channel_id_
+         << " tries=" << kMaxTries;
+  return false;
 }
 
 }  // namespace transport

@@ -64,7 +64,8 @@ bool Publisher::Init() {
 }
 
 bool Publisher::Write(const UnderlayMessage& msg, bool is_topo_msg) {
-  RETURN_VAL_IF(shutdown_.load(), false);
+  std::lock_guard<std::mutex> lock(mutex_);
+  RETURN_VAL_IF(shutdown_, false);
   if (is_topo_msg) {
     AINFO << "FastDDSPublisher::Write data size: " << msg.data().size();
   }
@@ -74,7 +75,8 @@ bool Publisher::Write(const UnderlayMessage& msg, bool is_topo_msg) {
 
 bool Publisher::Write(const UnderlayMessage& msg, const MessageInfo& msg_info,
                       bool is_topo_msg) {
-  RETURN_VAL_IF(shutdown_.load(), false);
+  std::lock_guard<std::mutex> lock(mutex_);
+  RETURN_VAL_IF(shutdown_, false);
   if (is_topo_msg) {
     AINFO << "FastDDSPublisher::Write data size: " << msg.data().size();
   }
@@ -97,7 +99,9 @@ bool Publisher::Write(const UnderlayMessage& msg, const MessageInfo& msg_info,
 }
 
 void Publisher::Shutdown() {
-  RETURN_IF(shutdown_.exchange(true));
+  std::lock_guard<std::mutex> lock(mutex_);
+  RETURN_IF(shutdown_);
+  shutdown_ = true;
 
   if (publisher_ != nullptr && writer_ != nullptr) {
     publisher_->delete_datawriter(writer_);

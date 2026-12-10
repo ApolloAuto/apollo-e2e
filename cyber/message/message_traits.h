@@ -18,8 +18,11 @@
 #define CYBER_MESSAGE_MESSAGE_TRAITS_H_
 
 #include <string>
+#include <type_traits>
 #include <typeinfo>
 
+#include "google/protobuf/io/coded_stream.h"
+#include "google/protobuf/io/zero_copy_stream_impl_lite.h"
 #include "cyber/base/macros.h"
 #include "cyber/common/log.h"
 #include "cyber/message/arena_message_wrapper.h"
@@ -240,6 +243,30 @@ template <typename T>
 typename std::enable_if<!HasSerializeToArray<T>::value, bool>::type
 SerializeToArray(const T& message, void* data, int size) {
   return false;
+}
+
+// The caller has just measured this unmodified message to reserve `size` bytes.
+// Protobuf can reuse the nested sizes from that pass. Keep the stream bounded
+// by the actual reservation, including for reflection-based message types.
+template <typename T>
+typename std::enable_if<std::is_base_of<google::protobuf::MessageLite, T>::value,
+                        bool>::type
+SerializeToSizedArray(const T& message, void* data, int size) {
+  if (data == nullptr || size < 0) {
+    return false;
+  }
+  GOOGLE_DCHECK(message.IsInitialized()) << message.InitializationErrorString();
+  google::protobuf::io::ArrayOutputStream buffer(data, size);
+  google::protobuf::io::CodedOutputStream output(&buffer);
+  message.SerializeWithCachedSizes(&output);
+  return !output.HadError() && output.ByteCount() == size;
+}
+
+template <typename T>
+typename std::enable_if<!std::is_base_of<google::protobuf::MessageLite, T>::value,
+                        bool>::type
+SerializeToSizedArray(const T& message, void* data, int size) {
+  return SerializeToArray(message, data, size);
 }
 
 template <typename T>

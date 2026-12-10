@@ -24,6 +24,40 @@ namespace apollo {
 namespace cyber {
 namespace transport {
 
+// Shared-memory reader/writer lock. The holder of each lock is a pid, so a
+// crashed process can be reclaimed instead of pinning the block forever.
+// Eight reader slots match the arena block's 128-byte metadata budget.
+class ShmBlockLock {
+ public:
+  static constexpr int kMaxReaderSlots = 8;
+
+  bool TryLockForWrite();
+  bool TryLockForRead();
+  void ReleaseWriteLock();
+  void ReleaseReadLock();
+
+  bool write_locked() const {
+    return write_owner_pid_.load(std::memory_order_acquire) != 0;
+  }
+
+  // Bumped once per successful publish, while the write lock is held.
+  // Zero means the block has not been published.
+  uint64_t BumpPublishSeq();
+  uint64_t publish_seq() const {
+    return publish_seq_.load(std::memory_order_acquire);
+  }
+
+  void Reset();
+
+ private:
+  void ReclaimDeadReaders();
+  static bool ProcessAlive(int32_t pid);
+
+  std::atomic<int32_t> write_owner_pid_ = {0};
+  std::atomic<uint64_t> publish_seq_ = {0};
+  std::atomic<int32_t> reader_pids_[kMaxReaderSlots] = {};
+};
+
 class Block {
   friend class Segment;
 
@@ -39,18 +73,20 @@ class Block {
     msg_info_size_ = msg_info_size;
   }
 
+  uint64_t BumpPublishSeq() { return lock_.BumpPublishSeq(); }
+  uint64_t publish_seq() const { return lock_.publish_seq(); }
+
   static const int32_t kRWLockFree;
   static const int32_t kWriteExclusive;
   static const int32_t kMaxTryLockTimes;
 
  private:
-  bool TryLockForWrite();
-  bool TryLockForRead();
-  void ReleaseWriteLock();
-  void ReleaseReadLock();
+  bool TryLockForWrite() { return lock_.TryLockForWrite(); }
+  bool TryLockForRead() { return lock_.TryLockForRead(); }
+  void ReleaseWriteLock() { lock_.ReleaseWriteLock(); }
+  void ReleaseReadLock() { lock_.ReleaseReadLock(); }
 
-  std::atomic<int32_t> lock_num_ = {0};
-
+  ShmBlockLock lock_;
   uint64_t msg_size_;
   uint64_t msg_info_size_;
 };

@@ -24,9 +24,6 @@ namespace apollo {
 namespace cyber {
 namespace transport {
 
-const size_t ReadableInfo::kSize = sizeof(uint64_t) * 2 + \
-                                   sizeof(int32_t) + sizeof(int32_t);
-
 ReadableInfo::ReadableInfo()
     : host_id_(0),
       block_index_(0),
@@ -48,6 +45,8 @@ ReadableInfo& ReadableInfo::operator=(const ReadableInfo& other) {
     this->block_index_ = other.block_index_;
     this->channel_id_ = other.channel_id_;
     this->arena_block_index_ = other.arena_block_index_;
+    this->block_seq_ = other.block_seq_;
+    this->arena_block_seq_ = other.arena_block_seq_;
   }
   return *this;
 }
@@ -63,6 +62,10 @@ bool ReadableInfo::SerializeTo(std::string* dst) const {
               sizeof(channel_id_));
   dst->append(reinterpret_cast<char*>(const_cast<int32_t*>(
                 &arena_block_index_)), sizeof(arena_block_index_));
+  dst->append(reinterpret_cast<char*>(const_cast<uint64_t*>(&block_seq_)),
+              sizeof(block_seq_));
+  dst->append(reinterpret_cast<char*>(const_cast<uint64_t*>(&arena_block_seq_)),
+              sizeof(arena_block_seq_));
   return true;
 }
 
@@ -86,6 +89,11 @@ bool ReadableInfo::DeserializeFrom(const char* src, std::size_t len) {
   ptr += sizeof(channel_id_);
   memcpy(reinterpret_cast<char*>(&arena_block_index_),
          ptr, sizeof(arena_block_index_));
+  ptr += sizeof(arena_block_index_);
+  memcpy(reinterpret_cast<char*>(&block_seq_), ptr, sizeof(block_seq_));
+  ptr += sizeof(block_seq_);
+  memcpy(reinterpret_cast<char*>(&arena_block_seq_), ptr,
+         sizeof(arena_block_seq_));
   return true;
 }
 

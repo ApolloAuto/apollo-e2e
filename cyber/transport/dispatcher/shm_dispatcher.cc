@@ -58,7 +58,8 @@ void ShmDispatcher::AddSegment(const RoleAttributes& self_attr) {
   arena_previous_indexes_[channel_id] = UINT32_MAX;
 }
 
-void ShmDispatcher::ReadMessage(uint64_t channel_id, uint32_t block_index) {
+void ShmDispatcher::ReadMessage(uint64_t channel_id, uint32_t block_index,
+                                uint64_t block_seq) {
   ADEBUG << "Reading sharedmem message: "
          << GlobalData::GetChannelById(channel_id)
          << " from block: " << block_index;
@@ -68,6 +69,14 @@ void ShmDispatcher::ReadMessage(uint64_t channel_id, uint32_t block_index) {
     AWARN << "fail to acquire block, channel: "
           << GlobalData::GetChannelById(channel_id)
           << " index: " << block_index;
+    return;
+  }
+  if (rb->block->publish_seq() != block_seq) {
+    AWARN << "drop stale shm block, channel: "
+          << GlobalData::GetChannelById(channel_id) << " index: " << block_index
+          << " notice seq: " << block_seq
+          << " block seq: " << rb->block->publish_seq();
+    segments_[channel_id]->ReleaseReadBlock(*rb);
     return;
   }
 
@@ -85,7 +94,8 @@ void ShmDispatcher::ReadMessage(uint64_t channel_id, uint32_t block_index) {
 }
 
 void ShmDispatcher::ReadArenaMessage(uint64_t channel_id,
-                                     uint32_t arena_block_index) {
+                                     uint32_t arena_block_index,
+                                     uint64_t block_seq) {
   ADEBUG << "Reading sharedmem arena message: "
          << GlobalData::GetChannelById(channel_id)
          << " from block: " << arena_block_index;
@@ -95,6 +105,14 @@ void ShmDispatcher::ReadArenaMessage(uint64_t channel_id,
     AWARN << "fail to acquire block, channel: "
           << GlobalData::GetChannelById(channel_id)
           << " index: " << arena_block_index;
+    return;
+  }
+  if (rb->block->publish_seq() != block_seq) {
+    AWARN << "drop stale arena shm block, channel: "
+          << GlobalData::GetChannelById(channel_id)
+          << " index: " << arena_block_index << " notice seq: " << block_seq
+          << " block seq: " << rb->block->publish_seq();
+    segments_[channel_id]->ReleaseArenaReadBlock(*rb);
     return;
   }
 
@@ -190,7 +208,7 @@ void ShmDispatcher::ThreadFunc() {
           }
         }
         previous_index = block_index;
-        ReadMessage(channel_id, block_index);
+        ReadMessage(channel_id, block_index, readable_info.block_seq());
       }
 
       if (arena_block_index != -1) {
@@ -211,7 +229,8 @@ void ShmDispatcher::ThreadFunc() {
           }
         }
         arena_previous_index = arena_block_index;
-        ReadArenaMessage(channel_id, arena_block_index);
+        ReadArenaMessage(channel_id, arena_block_index,
+                         readable_info.arena_block_seq());
       }
     }
   }

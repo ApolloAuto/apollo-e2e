@@ -52,9 +52,19 @@ message ResourceLimit {
   optional uint32 max_history_depth = 1 [default = 1000];
 };
 
+// Reader pending-queue policy when the queue is full.
+// OVERWRITE drops the oldest sample and keeps the new one. That is the
+// historical CacheBuffer behavior and the default.
+// DROP rejects the incoming sample and leaves the queue unchanged.
+enum SlowConsumerPolicy {
+  DROP = 0;
+  OVERWRITE = 1;
+}
+
 message TransportConf {
   optional ShmConf shm_conf = 1;
   optional RtpsParticipantAttr participant_attr = 2;
   optional CommunicationMode communication_mode = 3;
   optional ResourceLimit resource_limit = 4;
+  optional SlowConsumerPolicy slow_consumer_policy = 5 [default = OVERWRITE];
 };
