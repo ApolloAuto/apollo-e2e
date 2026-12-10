@@ -1,0 +1,61 @@
+info {
+  name: "flowad_stage2"
+  version: "stage2"
+  dataset: "nuScenes"
+  task_type: Detection3D
+  sensor_type: Camera
+  framework: Onnx
+  proto_file { file: "flowad_stage2_fused.onnx" }
+  weight_file { file: "flowad_stage2_fused.onnx" }
+  class_names: "car"
+  class_names: "truck"
+  class_names: "construction_vehicle"
+  class_names: "bus"
+  class_names: "trailer"
+  class_names: "barrier"
+  class_names: "motorcycle"
+  class_names: "bicycle"
+  class_names: "pedestrian"
+  class_names: "traffic_cone"
+  inputs { name: "img" shape: 1 shape: 6 shape: 3 shape: 256 shape: 704 }
+  inputs { name: "projection_mat" shape: 1 shape: 6 shape: 4 shape: 4 }
+  inputs { name: "image_wh" shape: 1 shape: 6 shape: 2 }
+  inputs { name: "timestamp" shape: 1 }
+  inputs { name: "ego_pose" shape: 1 shape: 18 }
+  inputs { name: "T_global" shape: 1 shape: 4 shape: 4 }
+  inputs { name: "T_global_inv" shape: 1 shape: 4 shape: 4 }
+  inputs { name: "prev_timestamp" shape: 1 }
+  inputs { name: "prev_T_global" shape: 1 shape: 4 shape: 4 }
+  inputs { name: "cached_feature" shape: 1 shape: 600 shape: 256 }
+  inputs { name: "cached_anchor" shape: 1 shape: 600 shape: 11 }
+  inputs { name: "prev_bank_confidence" shape: 1 shape: 600 }
+  inputs { name: "ins_feat_queue" shape: 4 shape: 1 shape: 900 shape: 256 }
+  inputs { name: "ins_anchor_queue" shape: 4 shape: 1 shape: 900 shape: 11 }
+  inputs { name: "ins_period" shape: 1 shape: 900 }
+  inputs { name: "ego_feat_queue" shape: 4 shape: 1 shape: 1 shape: 256 }
+  inputs { name: "ego_anchor_queue" shape: 4 shape: 1 shape: 1 shape: 11 }
+  inputs { name: "ego_period" shape: 1 shape: 1 }
+  inputs { name: "prev_ego_status" shape: 1 shape: 10 }
+  outputs { name: "det_cls" shape: 1 shape: 900 shape: 10 }
+  outputs { name: "det_reg" shape: 1 shape: 900 shape: 11 }
+  outputs { name: "det_quality" shape: 1 shape: 900 shape: 2 }
+  outputs { name: "map_cls" shape: 1 shape: 100 shape: 3 }
+  outputs { name: "map_pts" shape: 1 shape: 100 shape: 40 }
+  outputs { name: "motion_cls" shape: 1 shape: 900 shape: 6 }
+  outputs { name: "motion_reg" shape: 1 shape: 900 shape: 6 shape: 12 shape: 2 }
+  outputs { name: "plan_cls" shape: 1 shape: 1 shape: 18 }
+  outputs { name: "plan_reg" shape: 1 shape: 1 shape: 18 shape: 6 shape: 2 }
+  outputs { name: "plan_status" shape: 1 shape: 1 shape: 10 }
+  outputs { name: "cached_feature_out" shape: 1 shape: 600 shape: 256 }
+  outputs { name: "cached_anchor_out" shape: 1 shape: 600 shape: 11 }
+  outputs { name: "bank_confidence_out" shape: 1 shape: 600 }
+  outputs { name: "ins_feat_queue_out" shape: 4 shape: 1 shape: 900 shape: 256 }
+  outputs { name: "ins_anchor_queue_out" shape: 4 shape: 1 shape: 900 shape: 11 }
+  outputs { name: "ins_period_out" shape: 1 shape: 900 }
+  outputs { name: "ego_feat_queue_out" shape: 4 shape: 1 shape: 1 shape: 256 }
+  outputs { name: "ego_anchor_queue_out" shape: 4 shape: 1 shape: 1 shape: 11 }
+  outputs { name: "ego_period_out" shape: 1 shape: 1 }
+  outputs { name: "prev_ego_status_out" shape: 1 shape: 1 shape: 10 }
+  outputs { name: "prev_confidence_out" shape: 1 shape: 900 }
+}
+score_threshold: 0.3
