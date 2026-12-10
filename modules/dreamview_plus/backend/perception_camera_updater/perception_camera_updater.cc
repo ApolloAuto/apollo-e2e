@@ -38,6 +38,9 @@ using apollo::localization::Pose;
 using apollo::transform::TransformStamped;
 
 namespace {
+constexpr char kCarlaDreamviewFrontChannel[] = "/carla/dreamview/front/image";
+constexpr char kCarlaChaseChannel[] = "/apollo/sensor/camera/chase/image";
+
 void ConvertMatrixToArray(const Eigen::Matrix4d &matrix,
                           std::vector<double> *array) {
   const double *pointer = matrix.data();
@@ -107,9 +110,12 @@ CameraChannelUpdater *PerceptionCameraUpdater::GetCameraChannelUpdater(
             [channel_name, this](const std::shared_ptr<drivers::Image> &image) {
               OnImage(image, channel_name);
             });
-    // get obstacle channel reader
-    channel_updaters_[channel_name]->perception_obstacle_reader_ =
-        GetObstacleReader(channel_name);
+    // Perception boxes are in sensor image coordinates. The chase camera
+    // observes the ego from outside the vehicle.
+    if (channel_name != kCarlaChaseChannel) {
+      channel_updaters_[channel_name]->perception_obstacle_reader_ =
+          GetObstacleReader(channel_name);
+    }
   }
   return channel_updaters_[channel_name];
 }
@@ -291,14 +297,31 @@ void PerceptionCameraUpdater::OnImage(
   if (!updater->enabled_) {
     return;
   }
-  cv::Mat mat(image->height(), image->width(), CV_8UC3,
-              const_cast<char *>(image->data().data()), image->step());
-  cv::cvtColor(mat, mat, cv::COLOR_RGB2BGR);
-  cv::resize(mat, mat,
-             cv::Size(static_cast<int>(image->width() * kImageScale),
-                      static_cast<int>(image->height() * kImageScale)),
-             0, 0, cv::INTER_LINEAR);
-  cv::imencode(".jpg", mat, updater->image_buffer_, std::vector<int>());
+  const cv::Mat mat(image->height(), image->width(), CV_8UC3,
+                    const_cast<char *>(image->data().data()), image->step());
+  cv::Mat bgr;
+  if (image->encoding() == "bgr8") {
+    bgr = mat;
+  } else {
+    cv::cvtColor(mat, bgr, cv::COLOR_RGB2BGR);
+  }
+  const bool hd_preview = channel_name == kCarlaDreamviewFrontChannel ||
+                          channel_name == kCarlaChaseChannel;
+  const bool native_size =
+      hd_preview || (image->width() <= 704 && image->height() <= 396);
+  const double image_scale = native_size ? 1.0 : kImageScale;
+  if (image_scale < 1.0) {
+    cv::resize(bgr, bgr,
+               cv::Size(static_cast<int>(image->width() * image_scale),
+                        static_cast<int>(image->height() * image_scale)),
+               0, 0, cv::INTER_LINEAR);
+  }
+  const std::vector<int> jpeg_params =
+      hd_preview ? std::vector<int>{cv::IMWRITE_JPEG_QUALITY, 97}
+                 : std::vector<int>{};
+  if (!cv::imencode(".jpg", bgr, updater->image_buffer_, jpeg_params)) {
+    return;
+  }
   double next_image_timestamp;
   if (image->has_measurement_time()) {
     next_image_timestamp = image->measurement_time();
@@ -312,7 +335,7 @@ void PerceptionCameraUpdater::OnImage(
   updater->current_image_timestamp_ = next_image_timestamp;
   updater->camera_update_.set_image(&(updater->image_buffer_[0]),
                                     updater->image_buffer_.size());
-  updater->camera_update_.set_k_image_scale(kImageScale);
+  updater->camera_update_.set_k_image_scale(image_scale);
 }
 
 void PerceptionCameraUpdater::OnLocalization(
