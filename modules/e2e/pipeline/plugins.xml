@@ -1,0 +1,4 @@
+<library path="modules/e2e/pipeline/libe2e_pipeline.so">
+    <class type="apollo::perception::camera::MultiCameraInput" base_class="apollo::perception::camera::BaseE2EInput"></class>
+    <class type="apollo::perception::camera::EgoTrajectoryOutput" base_class="apollo::perception::camera::BaseE2EOutput"></class>
+</library>
