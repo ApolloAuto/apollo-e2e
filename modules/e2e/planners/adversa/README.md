@@ -2,6 +2,9 @@
 
 > **致谢**：DiT 规划模型和采样流程来自 ADVersa-Plan：
 > *ADVersa-Plan: Abductive Real-Crash Elicitation for Egocentric Safe Planning*.
+> Lei-lei Li, Yibo Yuan, Xu Zhang, Haojie Wei, Haitao Qian, Hao-wen Wang,
+> Liting Jiang, Xuefeng Jiang, Ke Wang, Junbin Xiao, Jianwu Fang.
+> arXiv:2612.03231v1, 2026.
 > [K2026AI/ADVersa_Plan](https://github.com/K2026AI/ADVersa_Plan)。
 > 权重用上游 Model Zoo 的 `planner_r50.ckpt`，由 `export_null.py` 导出为 ONNX。
 > 上游还基于 Drive-JEPA、V-JEPA 2 和 SUV。感谢以上作者的工作。
